@@ -1,9 +1,10 @@
 import { createDesign, fromRecipe, recipe, LATEST } from './design.js';
 import { engines, rowRange } from './engines.js';
-import { widgetList, widgetPresets } from './widgets.js';
+import { isClock, widgetList, legacyPresets, widgetPresets } from './widgets.js';
 import { randomSeed } from './random.js';
 import { curate } from './quality.js';
 import { gallery } from './gallery.js';
+import { palettes } from './palettes.js';
 
 const domains = ['artSeed', 'layoutSeed', 'roleSeed', 'motifSeed', 'interactionSeed'];
 const noPins = () => ({ shape: false, layout: false, colors: false, fragments: [] });
@@ -14,12 +15,12 @@ const preferences = ({ version, background, widgets, user, pathDepth, info, labe
   info, label, glyphs, palette,
   ...(version >= 9 ? { background, widgets, user, pathDepth } : {}),
 });
-const presets = (design) => design.version >= 10 ? widgetPresets : {
+const presets = (design) => design.version >= 11 ? widgetPresets : design.version === 10 ? legacyPresets : {
   quiet: [], essentials: ['status', 'jobs'], details: ['status', 'jobs', 'host', 'history', 'level'],
 };
 
 export function explorerPreset(design) {
-  const active = design.widgets.filter((name) => !name.startsWith('clock'));
+  const active = design.widgets.filter((name) => !isClock(name));
   return Object.keys(presets(design)).find((name) => presets(design)[name].join() === active.join()) ?? 'custom';
 }
 
@@ -79,11 +80,7 @@ function reroll(state, seed) {
   return { ...state, current: createDesign(options) };
 }
 
-function changeEngine(state, reverse) {
-  const { options, current, pins } = state;
-  if (pins.shape || pins.layout || pins.fragments.length) {
-    throw new Error('Release shape, layout and fragment pins before changing engine.');
-  }
+function availableEngines(options) {
   const version = options.version ?? LATEST;
   const spatial = ['spread', 'fragments', 'connectivity'].some((key) => options[key] !== undefined);
   const choices = Object.keys(engines).filter((name) => {
@@ -91,7 +88,15 @@ function changeEngine(state, reverse) {
     return engines[name].since <= version && (!spatial || engines[name].controls)
       && (options.height === undefined || options.height >= min && options.height <= max);
   });
-  const engine = cycle(['auto', ...choices], options.engine ?? 'auto', reverse);
+  return ['auto', ...choices];
+}
+
+function changeEngine(state, reverse) {
+  const { options, current, pins } = state;
+  if (pins.shape || pins.layout || pins.fragments.length) {
+    throw new Error('Release shape, layout and fragment pins before changing engine.');
+  }
+  const engine = cycle(availableEngines(options), options.engine ?? 'auto', reverse);
   // Keep the seed and explicit controls so switching back is predictable.
   return reroll({ ...state, options: { ...options, engine } }, current.seed);
 }
@@ -106,14 +111,14 @@ function adjust(state, action) {
     if (options.widgets.join() === current.widgets.join()) return state;
   } else if (action.type === 'clock') {
     const widgets = options.widgets;
-    const index = widgets.findIndex((name) => name === 'clock' || name === 'clock12');
+    const index = widgets.findIndex(isClock);
     if (index < 0) widgets.push('clock');
     else if (widgets[index] === 'clock') widgets[index] = 'clock12';
     else widgets.splice(index, 1);
   } else if (action.type === 'widgets') {
     const choices = presets(current);
     const name = cycle(Object.keys(choices), explorerPreset(current), action.reverse);
-    options.widgets = [...choices[name], ...current.widgets.filter((key) => key.startsWith('clock'))];
+    options.widgets = [...choices[name], ...current.widgets.filter(isClock)];
   } else if (action.type === 'background') {
     options.background = current.background === 'dark' ? 'light' : 'dark';
     delete options.colors;
@@ -174,6 +179,31 @@ const remember = (stack, { current, options, pins }) => [...stack.slice(-49), { 
 function revision(state, next) {
   if (next.current === state.current) return next;
   return { ...next, undo: remember(state.undo, state), redo: [] };
+}
+
+// Preview whole design revisions, so Enter adopts the exact specimen on
+// screen. Space refreshes one tab without committing intermediate changes.
+export function appearance(state, colors = false, fresh = false) {
+  const { current, pins, options } = state;
+  const locked = pins.shape || pins.layout || pins.fragments.length;
+  if (current.version < 11 || current.height !== 1) throw new Error('Browse styles on a new one-line prompt.');
+  if (locked && pins.colors) throw new Error('Release a shape or color pin to browse styles.');
+  const palette = locked || colors && !pins.colors;
+  const names = palette ? ['generated', ...Object.keys(palettes)] : availableEngines(options);
+  const active = palette ? current.palette : options.engine ?? 'auto';
+  const seed = fresh ? randomSeed() : current.seed;
+  const choices = names.map((name) => {
+    if (!fresh && name === active) return state;
+    if (!palette) return revision(state, reroll({ ...state, options: { ...options, engine: name } }, seed));
+    const values = { ...recipe(current), palette: name };
+    delete values.colors;
+    delete values.colorProgram;
+    if (name === 'generated') values.colorSeed = fresh ? seed : current.colorSeed ?? seed;
+    const next = { ...options, palette: name };
+    delete next.colorSeed;
+    return revision(state, { ...state, current: createDesign(values), options: next });
+  });
+  return { names, choices, palette: !!palette, index: Math.max(0, names.indexOf(active)), fixedTab: !!(locked || pins.colors) };
 }
 
 // Accepting any of the six alternatives is a single undoable change.

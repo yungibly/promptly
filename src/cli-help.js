@@ -1,6 +1,11 @@
 import { engines } from './engines.js';
 
 export const families = {
+  ticket: 'Perforated edges, stamped fields and printed stubs',
+  transit: 'Metro lines, stops and interchanges',
+  garden: 'Stems, blooms and miniature gardens',
+  prism: 'Facets and refracted light',
+  tide: 'Crests, ripples and moving water',
   surface: 'Color panels, softened edges and divided fields',
   prompt: 'Fine rules, brackets, beads and joins',
   ribbon: 'Folded, stepped and joined color bands',
@@ -26,10 +31,12 @@ export const help = `
     promptly setup --force           Reopen that file and save changes with e
     promptly gallery --clock         Compare five designs with a clock
     promptly preview --seed spore    See one design in the current directory
+    promptly fit --git --clock       Check typing space at 40, 60, 80 and 120 columns
+    promptly bench --widgets dev     Time zsh redraws with your project context
     promptly doctor                  Check zsh, Unicode and terminal support
 
   In the picker
-    Space   Roll again       g   Choose from six       m   Cycle engines
+    Space   Roll again       g   Choose from six       a   Browse styles and colors
     t       Cycle clocks     w   Widget presets        i   Edit widgets
     u / U   Undo / redo      e   Save                  q   Quit
 
@@ -52,12 +59,16 @@ export const help = `
     --clock                          Add a 24-hour clock on the right
     --git                            Show the local Git branch in a checkout
     --duration                       Time commands that take at least two seconds
-    --widgets LIST                   essentials (default), dev, remote, quiet,
-                                     or a comma-separated list in display order
+    --widgets LIST                   essentials (default), dev, remote, workbench, ops,
+                                     quiet or a comma-separated list in display order
                                      status, jobs, git, duration, venv, ssh, root,
-                                     clock, clock12, host, history, level or none
+                                     operation, project, runtime, pipeline, write,
+                                     env, container, host, history, level, date,
+                                     clock, clock12, seconds or none
     --widgets dev --clock            Git, slow commands, Python, jobs, errors, time
     --widgets remote                 SSH host, root, shell depth, jobs and errors
+    --widgets workbench              Dev plus pipelines, Git operations, runtime, access
+    --widgets ops                    Remote plus containers, environment, access, duration
 
   Appearance
     --seed TEXT                      Reproduce a design with the same options
@@ -79,8 +90,11 @@ export const help = `
     promptly styles                  Browse engines, palettes and materials
 
   Preview and save
-    --status N                       Simulate exit code 0–255 in preview or gallery
+    --status N                       Simulate exit code 0–255 in preview, gallery or fit
     --width N                        Preview width in columns
+    --cwd PATH                       Test preview, gallery, fit or bench in a directory
+    --json                           Write machine-readable fit or bench results
+    --iterations N                   Time 20–10000 expansions in bench (default 1000)
     --count N                        Gallery size, 1–24
     --preview                        Shortcut for the preview command
     --no-color                       Plain preview or explorer

@@ -1,12 +1,13 @@
 {
   "name": "promptly",
-  "version": "0.9.0",
-  "description": "A seeded generative art instrument that exports standalone zsh prompts.",
+  "version": "0.10.0",
+  "description": "Design a one-line zsh prompt with generative art and live shell context.",
   "type": "module",
   "private": true,
   "bin": { "promptly": "bin/promptly.js" },
   "scripts": {
     "test": "node --test test/*.test.js",
+    "bench": "node scripts/benchmark.js",
     "gallery": "node bin/promptly.js gallery",
     "examples": "node scripts/examples.js",
     "test:terminal": "node scripts/terminal-test.js",

@@ -1,20 +1,22 @@
 # Promptly
 
 Design a **one-line zsh prompt** that leaves room to type. Choose a look,
-try it in your shell and keep it as a standalone file. Every one of the 13
+try it in your shell and keep it as a standalone file. Every one of the 18
 families defaults to a single row. The lines below are nine separate prompts.
 
 ![Nine one-line prompts in Ghostty with sample commands. The fourth shows a failed command and the Git branch.](docs/compact.png)
 
 ## Start here
 
-From the checkout, use Node 22+ and zsh 5.8+. There are no npm dependencies.
+On macOS or Linux, install with Homebrew and open the picker in a terminal.
 
 ```zsh
-node bin/promptly.js
+brew install yungibly/tap/promptly
+promptly
 ```
 
-1. Press **g** to compare six prompts. Pick **1–6** or press **Space** for more.
+1. Press **a** to see the styles or **g** to compare six prompts. Pick **1–6**
+   in the gallery or press **Space** for more.
 2. Try **t** for time, **w** for widget presets or **i** to select individual
    widgets. Press **u** to undo. **?** shows all keys.
 3. Press **e** to save, then run the `source` line printed in your terminal.
@@ -23,30 +25,33 @@ node bin/promptly.js
 The first save uses `./prompt.zsh`. Later picks use `prompt-2.zsh` and so on.
 Run `promptly_off` in zsh to return to your old prompt.
 
+Already installed? Run `brew update && brew upgrade yungibly/tap/promptly`.
+You can also use a [standalone binary](https://github.com/yungibly/promptly/releases)
+or replace `promptly` with `node bin/promptly.js` from a checkout with Node 22+.
+Activation and native previews require zsh 5.8+.
+
 ![Six prompts in the picker. Numbers select a design and Space refreshes the choices.](docs/chooser.png)
 
 ### Try it immediately
 
 ```zsh
-source <(node bin/promptly.js --short --git --clock)
+source <(promptly --short --widgets workbench --clock)
 false
+false | true
 promptly_off
 ```
 
-Without Node, try `source ./examples/developer.zsh`, or choose
+From a checkout, try `source ./examples/workbench.zsh` or choose
+[a flowering border](examples/garden.zsh), [a metro line](examples/transit.zsh),
+[a ticket](examples/ticket.zsh), [prisms](examples/prism.zsh), [fish](examples/tide.zsh),
 [a moon and clock](examples/midnight.zsh), [a skyline](examples/city.zsh),
 [a ribbon](examples/ribbon.zsh), [a woven band](examples/braid.zsh) or
 [a light background](examples/daylight.zsh).
 
-The remaining examples use `promptly`. Substitute `node bin/promptly.js`
-when working from source. The [published binaries](https://github.com/yungibly/promptly/releases)
-and `brew install yungibly/tap/promptly` follow tagged releases. Use this
-checkout for the latest changes until the next release.
-
 ### Keep a favorite
 
 ```zsh
-promptly setup --widgets dev --clock
+promptly setup --widgets workbench --clock
 ```
 
 **e** saves the selected design to `~/.config/promptly/prompt.zsh`, or under
@@ -80,6 +85,25 @@ your name. `--path-depth 2` shows the parent and folder, and `0` restores the
 full path within the available space. `--label` adds up to 20 simple characters.
 Combine it with `--no-info` for a static inscription.
 
+### Check your typing space and speed
+
+`fit` draws the same prompt at 40, 60, 80 and 120 columns. Each row reports
+the cells available to type and how many you can use before zsh clears
+the right side. Try a real project with `--cwd` or a particular split with
+`--width`. Use a saved design or seed to compare the same prompt.
+
+```zsh
+promptly fit --seed silks/16 --engine transit --widgets workbench --clock
+promptly fit --from prompt.zsh --cwd ~/Code --width 64 --status 42
+promptly bench --from prompt.zsh --iterations 1000
+```
+
+`bench` reports microseconds per prompt and the size of the exported file.
+It times the selected hooks and both sides of the prompt in a fresh zsh with
+an empty `PATH`. The result is the median of five warm batches. Shell startup,
+generation and terminal drawing are outside the timer. Use `--json` with
+either command for scripts.
+
 ### Widgets
 
 Choose a preset with **w** or `--widgets`. Use **i** to toggle and rearrange
@@ -91,6 +115,8 @@ Right move an enabled widget. Enter applies your changes and Esc cancels.
 | `essentials` (default) | Failures and background jobs. Quiet on success. |
 | `dev` | Failures, Git branch, slow commands, Python environment and jobs. |
 | `remote` | Failures, SSH host, root warning, shell depth and jobs. |
+| `workbench` | Everything in `dev` plus failed pipeline stages, Git operations, project runtime and read-only directories. |
+| `ops` | Everything in `remote` plus containers, direnv or Nix, read-only directories and slow commands. |
 | `quiet` | An unchanging input marker and no right-hand details. |
 
 `--clock`, `--git` and `--duration` add to your selection. A comma-separated
@@ -101,8 +127,16 @@ puts the clock last.
 | --- | --- |
 | `status` | A red `!` and a code such as `exit 42` on failure. |
 | `jobs` | A count such as `1 job` while work is running in the background. |
-| `clock` or `clock12` | Local time in 24-hour or 12-hour format when the prompt is drawn. |
+| `clock`, `clock12` or `seconds` | Local time in 24-hour, 12-hour or 24-hour format with seconds. Updates on redraw. |
+| `date` | Local month and day. |
 | `git` | Branch inside a local checkout or linked worktree, or an abbreviated detached HEAD. |
+| `operation` | Merge, rebase, patch application, cherry-pick, revert or bisect, with progress when available. |
+| `pipeline` | Stage codes such as `pipe 1\|0` for `false \| true`, even if the last command succeeded. |
+| `project` | Nearest project folder, falling back to the repository name. |
+| `runtime` | Toolchain inferred from project files and a pinned version when available. |
+| `write` | `read-only` in a directory you cannot write to. |
+| `env` | Active direnv or Nix shell. |
+| `container` | Container name, dev container or Codespace from environment markers. |
 | `duration` | Elapsed time for the previous command if it took at least two seconds. |
 | `venv` | Active Python virtual environment or Conda environment name. |
 | `ssh` or `host` | Short host name in SSH sessions only, or in every session. |
@@ -112,12 +146,16 @@ puts the clock last.
 
 The right side needs at least 48 columns and room beside the input. Some
 secondary details wait for wider panes. The failure marker works even at the
-smallest sizes. `--status 1` simulates a failure in `preview` and `gallery`.
+smallest sizes. `--status 1` simulates a failure in `preview`, `gallery` or `fit`.
 
 All exports run in zsh with an empty `PATH`. The default prompt and clock
-use native prompt escapes. Git, duration and Python use opt-in zsh hooks,
-removed by `promptly_off`. Git reads local HEAD metadata with shell builtins.
-There is no polling. If your Python activation script also adds a prefix,
+use native prompt escapes. Context widgets opt into zsh hooks removed by
+`promptly_off`. Git rereads HEAD and operation files at each prompt. Project
+discovery searches up to 64 parent directories, then caches the result until
+you change directory or five seconds pass. A new project marker in a parent
+can take that long to appear. The runtime widget reads declarations such as
+`.nvmrc` or `.python-version`. It never launches a compiler or version manager.
+If your Python activation script also adds a prefix,
 set `export VIRTUAL_ENV_DISABLE_PROMPT=1` before activating the environment.
 
 [See the widget editor](docs/widgets.png)
@@ -132,6 +170,7 @@ The picker shows the current directory, a sample failure at home and a
 | Key | Action |
 | --- | --- |
 | Space, `g` | Reroll the prompt or compare six one-line designs. |
+| `a` | Browse styles. Tab switches to colors. Arrows select, Enter applies and Esc cancels. |
 | `m` / `M` | Next or previous engine, including automatic selection. |
 | `u` / `U` | Undo or redo a change. |
 | `b`, `n`, `d` | Switch background, toggle username or cycle path depth. |
@@ -144,13 +183,24 @@ The picker shows the current directory, a sample failure at home and a
 
 ### Shape and color
 
-`promptly gallery --count 13` samples all families before repeating one.
+Press **a** to compare how the same seed looks across all eligible families.
+Tab shows the generated palette and 17 named choices on your current prompt.
+Space shuffles styles or generates new colors. Use **u** to undo a selection.
+
+![All 18 styles compared on the same live path in the picker](docs/styles.png)
+
+`promptly gallery --count 18` samples all families before repeating one.
 Use `--engine` to focus on a family. See [ten consecutive rolls](docs/defaults.png)
 and [more examples](docs/systems.png). Taller designs require an explicit
 height such as `--height 2` or a saved recipe.
 
 | Engine | One-row design | Supported heights |
 | --- | --- | --- |
+| `garden` | Blossoms, vines and tiny garden borders | 1–3 |
+| `prism` | Cut glass, facets and refracted bands | 1–3 |
+| `tide` | Waves, boats and tiny schools of fish | 1–3 |
+| `transit` | Metro stations, interchanges and links between fields | 1–3 |
+| `ticket` | Perforated paper, stamped fields and ticket stubs | 1–3 |
 | `ribbon` | Folded bands, contrasting panels and stepped joins | 1–3 |
 | `skyline` | Towers, rooflines, city lights and sunsets | 1–3 |
 | `lunar` | Moon phases, comets, stars and orbits | 1–3 |
@@ -197,7 +247,7 @@ and repeated marks. Galleries also compare shapes inside terminal cells.
 
 `inspect` saves a recipe. `--program` adds drawing instructions and quality
 measurements. Mutations vary `structure`, `ornament` or `all` while preserving
-resolved colors. Current recipes use format 10. Formats 6–9 retain their exact
+resolved colors. Current recipes use format 11. Formats 6–10 retain their exact
 exports. Asking for a newer feature can upgrade a recipe when editing.
 Versions 1–5 are retired and their existing standalone exports still work.
 
@@ -205,6 +255,7 @@ Versions 1–5 are retired and their existing standalone exports still work.
 
 ```sh
 npm test
+npm run bench
 npm run examples
 npm run build
 npm run test:binary

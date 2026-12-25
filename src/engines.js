@@ -26,6 +26,11 @@ export const engines = {
   skyline: { rows: [1, 3], controls: true, weight: 0.65, since: 10 },
   lunar: { rows: [1, 3], controls: true, weight: 0.65, since: 10 },
   weave: { rows: [1, 3], controls: true, weight: 0.65, since: 10 },
+  ticket: { rows: [1, 3], controls: true, compact: true, weight: 0.9, since: 11 },
+  garden: { rows: [1, 3], controls: true, weight: 0.65, since: 11 },
+  prism: { rows: [1, 3], controls: true, weight: 0.7, since: 11 },
+  tide: { rows: [1, 3], controls: true, weight: 0.6, since: 11 },
+  transit: { rows: [1, 3], controls: true, weight: 0.85, since: 11 },
 };
 
 export const engineNames = () => Object.keys(engines);

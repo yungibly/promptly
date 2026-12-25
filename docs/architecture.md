@@ -1,5 +1,54 @@
 # Architecture / continuation notes
 
+## Version 11
+
+Automatic rolls stay one line across 18 families. `relations-v11.js` places
+the live words, decides how much room each junction has and passes the
+available intervals to `lettering.js` and `ticket.js`. The strokes follow
+the width of the rendered words. `systems/etchings.js` draws gardens, glass
+and water. `transit.js` connects labels and stations. Miniatures can divide
+a single image around the words or use paired marks. Structural random
+streams stay independent from ornament and palette choices.
+
+### Fit and redraw cost
+
+The CLI budgets for a username, a path ending and editable input. The
+`squeeze` pass in `reflow.js` shortens live reservations before replacing
+the design with a compact mark. The narrow fallback preserves field order
+and emphasis. The last column belongs to zsh. `compile.js` jumps to the
+end of each fixed width interval and emits one balanced array selector.
+Only dynamic, width-relative overlays require enumerating intermediate
+widths. The earlier selectors remain in exports of recipe versions 6–10.
+
+`previewBatch` renders comparisons in one `zsh -f`, switching exports via
+`promptly_off`. It measures rendered cells with native prompt conditions.
+One design can be expanded at multiple values of `COLUMNS` without sourcing
+it again. `fit` subtracts these measurements from the usable terminal width,
+leaving one separating cell when the right side is visible. The picker also
+caches the results per design and viewport. Appearance choices hold the
+exact revisions to adopt on Enter, so previewing does not add history.
+
+`promptly bench` sources an export in an isolated shell, warms it up and
+times five batches of the installed hooks and native prompt expansion.
+`npm run bench` compares v10 and v11 using identical flags, a synthetic
+checkout with a Node version file, and a subdirectory 32 levels deep. It
+reports the median of three alternating runs per case. Timing is diagnostic
+and depends on the local filesystem, CPU load and shell build.
+
+### Optional context
+
+The v11 template in `context-v11.zsh` compiles only the requested probes.
+Native-only selections need no hooks. For other selections the update
+hook snapshots pipeline results first. Directory and project discovery
+stop at the repository boundary or after 64 parents. A change of directory
+invalidates discovery, as do local checkout creation and loss of the cached
+checkout. Intermediate markers are rechecked every five seconds on demand.
+Worktree pointers, HEAD and operation files are read on each redraw.
+Metadata is bounded and branch and environment values stay out of executable
+expressions. Git and runtime cache their width budgets. Unusual events can
+temporarily displace less important widgets. ZLE owns right-side clearance
+while typing, and the failure cue stays on the left.
+
 ## Version 10
 
 The same one-row budget applies to all 13 families. `ribbon.js` joins flowing

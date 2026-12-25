@@ -51,7 +51,7 @@ test('older exports round-trip unchanged until requesting an opt-in newer featur
   for (const file of ['relations', 'folds', 'midnight']) {
     const path = resolve(`examples/${file}.zsh`);
     assert.equal(run(['--from', path]).stdout, readFileSync(path, 'utf8'));
-    const updated = inspect('--from', path, '--short', '--git');
+    const updated = inspect('--from', path, '--short', '--widgets', 'workbench');
     assert.equal(updated.version, LATEST);
     assert.ok(updated.widgets.includes('git'));
     assert.equal(updated.user, false);

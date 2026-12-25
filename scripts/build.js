@@ -18,6 +18,7 @@ const result = await Bun.build({
   env: 'disable',
   define: {
     __PROMPTLY_CONTEXT__: JSON.stringify(readFileSync(resolve(root, 'src/context.zsh'), 'utf8')),
+    __PROMPTLY_CONTEXT_V11__: JSON.stringify(readFileSync(resolve(root, 'src/context-v11.zsh'), 'utf8')),
     __PROMPTLY_RUNTIME__: JSON.stringify(readFileSync(resolve(root, 'src/runtime.zsh'), 'utf8')),
   },
   compile: { target, outfile, autoloadDotenv: false, autoloadBunfig: false, autoloadTsconfig: false, autoloadPackageJson: false },

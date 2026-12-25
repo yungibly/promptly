@@ -78,6 +78,14 @@ try {
   assert.equal(run(['--from', 'studio.zsh'], isolated).stdout, dev.stdout);
   assert.match(run(['doctor']).stdout, /Native preview, failure feedback and undo passed/);
   checks += 3;
+  const options = ['--seed', 'station', '--engine', 'transit', '--widgets', 'workbench', '--clock'];
+  const frames = JSON.parse(run(['fit', ...options, '--status', '42', '--json']).stdout);
+  assert.deepEqual(frames.map((frame) => frame.columns), [40, 60, 80, 120]);
+  assert.match(frames.at(-1).text, /! +exit 42  \d\d:\d\d/);
+  const timing = JSON.parse(run(['bench', ...options, '--iterations', '20', '--json']).stdout);
+  assert.equal(timing.batchesUs.length, 5);
+  assert.ok(timing.widgets.includes('pipeline'));
+  checks += 4;
   for (const engine of ['surface', 'prompt', 'network', 'assembly']) {
     const design = createDesign({ version: 7, engine, seed: `packaged-recipe/${engine}`, label: 'finn',
       complexity: 8, height: engine === 'network' ? 4 : 3,

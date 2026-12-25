@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { widthPlan, planAt } from './reflow.js';
-import { inputCue, rightWidgets } from './widgets.js';
+import { contextWidgets, inputCue, rightWidgets, isClock } from './widgets.js';
 import { recipe } from './design.js';
 import { flatten, distance, coordinate, spanLiteral, spanKey } from './flatten.js';
 import { contrastInk } from './palettes.js';
@@ -8,6 +8,7 @@ import { contrastInk } from './palettes.js';
 // Keep the templates paired with this compiler for the whole picker session.
 const runtime = typeof __PROMPTLY_RUNTIME__ === 'string' ? __PROMPTLY_RUNTIME__ : readFileSync(new URL('./runtime.zsh', import.meta.url), 'utf8');
 const contextSource = typeof __PROMPTLY_CONTEXT__ === 'string' ? __PROMPTLY_CONTEXT__ : readFileSync(new URL('./context.zsh', import.meta.url), 'utf8');
+const currentContext = typeof __PROMPTLY_CONTEXT_V11__ === 'string' ? __PROMPTLY_CONTEXT_V11__ : readFileSync(new URL('./context-v11.zsh', import.meta.url), 'utf8');
 
 export const quoteZsh = (text) => `'${String(text).replaceAll("'", "'\\''")}'`;
 const promptText = (text) => text.replaceAll('%', '%%');
@@ -22,16 +23,43 @@ function resolveInk(design, ink) {
   return color;
 }
 
+// Reserve the exit code and clock first. Exceptional events take priority
+// over ambient details. Git and runtime widths change only when their cached
+// values change. Each widget gets a short arithmetic gate on resize.
+// Display order is always the user's order.
+function fitWidgets(design) {
+  const keys = design.widgets;
+  const priority = { status: 10, clock: 7, clock12: 10, seconds: 10,
+    git: '_promptly_git_width', ssh: 22, runtime: '_promptly_runtime_width',
+    venv: 17, project: 24, container: 16, env: 8, host: 19, date: 7, history: 12, level: 8 };
+  const cuts = {};
+  const live = keys.some((k) => ['pipeline', 'operation', 'duration', 'write'].includes(k)) ? ['_promptly_events'] : [];
+  let width = design.cursor + 2;
+  for (const [key, cells] of Object.entries(priority)) {
+    if (!keys.includes(key)) continue;
+    if (typeof cells === 'number') width += cells;
+    else live.push(cells);
+    if (key === 'status' || keys.length === 1) continue;
+    if (!live.length || isClock(key)) cuts[key] = Math.max(48, width);
+    else cuts[key] = (width < 48 ? '48&&COLUMNS>=' : '') + [width, ...live].join('+');
+  }
+  return cuts;
+}
+
 // Fixed widgets share a string. Live context gets separate array entries.
 // RPROMPT expands each entry exactly once, keeping shell-looking branch and
 // environment names out of executable expressions, even under PROMPT_SUBST.
 function rightPlan(design, inkColor, ellipsis) {
   const slots = design.widgets ?? [];
-  const live = ['git', 'duration', 'venv'];
+  const live = contextWidgets;
   const index = (key) => slots.indexOf(key) + 2;
   const needsContext = slots.some((key) => live.includes(key));
-  const select = (i, width) => '${_promptly_rights[$(( ${COLUMNS:-80} >= ' + width + ' ? ' + i + ' : 1 ))]}';
-  if (!needsContext && !slots.includes('ssh')) {
+  const modern = design.version >= 11;
+  const select = (i, width) => modern ? '${_promptly_rights[COLUMNS>=' + width + '?' + i + ':1]}'
+    : '${_promptly_rights[$(( ${COLUMNS:-80} >= ' + width + ' ? ' + i + ' : 1 ))]}';
+  if (modern && !slots.length) return { entries: "''", prompt: '', context: '' };
+  const simple = slots.every((key) => key === 'status' || key === 'jobs' || isClock(key));
+  if (!needsContext && !slots.includes('ssh') && (!modern || simple)) {
     const fixed = design.version >= 9 ? rightWidgets(design) : design.rightRuns?.length
       ? design.rightRuns.map((run) => `%F{${inkColor(run.ink)}}${promptText(run.text)}%f`).join('')
       : design.rightPrompt ? `%F{${design.colors[1]}}${promptText(design.rightPrompt)}%f` : '';
@@ -40,14 +68,19 @@ function rightPlan(design, inkColor, ellipsis) {
   const entries = slots.map((key) => quoteZsh(live.includes(key) ? '' : rightWidgets({ ...design, widgets: [key] })));
   // Reserve the shorter panes for status/clock. ZLE also clears the entire
   // right side whenever a long command reaches it.
-  const threshold = { git: 60, venv: 68, host: 60, level: 60, history: 60 };
-  const prompt = slots.map((key) => select(index(key), slots.length > 2 ? threshold[key] ?? 48 : 48)).join('');
+  const threshold = modern ? fitWidgets(design) : { git: 60, venv: 68, host: 60, level: 60, history: 60 };
+  const prompt = slots.map((key) => select(index(key), modern || slots.length > 2 ? threshold[key] ?? 48 : 48)).join('');
   let context = '';
   if (slots.includes('ssh')) context = `[[ -n \${SSH_CONNECTION-}\${SSH_TTY-}\${SSH_CLIENT-} ]] || _promptly_rights[${index('ssh')}]=''\n`;
   if (needsContext) {
-    context += contextSource.replace(/^# @if (\w+)\n([\s\S]*?)^# @end\n/gm, (_, key, body) => slots.includes(key) ? body : '')
+    const template = design.version >= 11 ? currentContext : contextSource;
+    context += template.replace(/^# @if ([\w|]+)\n([\s\S]*?)^# @end\n/gm, (_, keys, body) => keys.split('|').some((key) => slots.includes(key)) ? body : '')
       .replaceAll('@@INK@@', inkColor(2)).replaceAll('@@ACCENT@@', inkColor(3)).replaceAll('@@ELLIPSIS@@', ellipsis)
-      .replace(/@@(GIT|DURATION|VENV)@@/g, (_, key) => String(index(key.toLowerCase())));
+      .replace(/@@([A-Z]+)@@/g, (_, key) => {
+        const slot = index(key.toLowerCase());
+        if (slot < 2) throw new Error(`Missing widget for template slot: ${key}`);
+        return String(slot);
+      });
   }
   return { entries: entries.join(' '), prompt, context, needsContext };
 }
@@ -142,10 +175,16 @@ export function compile(design) {
     const signature = rows.map((row) => row.map(spanKey).join('|')).join('\n');
     if (cache.has(signature)) return cache.get(signature);
     const result = rows.map((row, y) => {
-      let ink = -1, background = null;
+      let ink = -1, background = null, bold = false;
       const paint = (value, visible) => {
         let color = '';
         const style = typeof value === 'object' ? value : { fg: value, bg: null };
+        if (design.version >= 11 && !!style.bold !== bold) {
+          bold = !!style.bold;
+          color += bold ? '%B' : '%b';
+          // sgr0 on some terminals also resets both colors.
+          if (!bold) { ink = -1; background = null; }
+        }
         const bg = style.bg == null ? null : inkColor(style.bg);
         const preferred = style.fg === 'contrast' ? undefined : inkColor(style.fg ?? 2);
         // Text on a surface keeps a readable foreground. `exact` marks pixel
@@ -177,7 +216,11 @@ export function compile(design) {
     // A fixed scene is compiled once with room past its last cell. Otherwise
     // an edge coincident with the viewport can turn a literal into a stretch.
     const text = !plan ? `%F{${design.colors[4]}}${inputCue(design, '>')}${width > 1 ? ' ' : ''}%f%b%k`
-      : plan.fixed ? plan.text ??= frame(plan.composition, 80) : frame(plan.composition, width);
+      : plan.fixed ? frame(plan.composition, 80) : frame(plan.composition, width);
+    // Fixed plans span a whole width range. Visit each once and skip the
+    // rest of its interval. Keep enumerating dynamic overlay transitions.
+    if (!plan && width > 1) width = plans[0].min - 1;
+    if (plan?.fixed) width = (plans[plans.indexOf(plan) + 1]?.min ?? 1001) - 1;
     let index = frames.indexOf(text);
     if (index < 0) { index = frames.length; frames.push(text); }
     const previous = variants.at(-1);
@@ -190,8 +233,10 @@ export function compile(design) {
   const choose = (lo, hi) => {
     if (lo === hi) return String(variants[lo].index + 1);
     const mid = Math.floor((lo + hi) / 2);
-    return `(_promptly_w<=${variants[mid].end}?${choose(lo, mid)}:${choose(mid + 1, hi)})`;
+    const cut = direct ? `COLUMNS<=${variants[mid].end + 1}` : `_promptly_w<=${variants[mid].end}`;
+    return `(${cut}?${choose(lo, mid)}:${choose(mid + 1, hi)})`;
   };
+  const direct = design.version >= 11 && plans.every((plan) => plan.fixed);
   const selection = design.version >= 7 ? choose(0, variants.length - 1)
     : variants.map(({ end, index }, i) => i === variants.length - 1 ? `${index + 1}` : `_promptly_w<=${end}?${index + 1}:`).join('');
   // Width-specific junction changes often affect just one row. Share the other
@@ -206,11 +251,17 @@ export function compile(design) {
   const dynamic = factored.some((text) => text.includes('${'));
   // (e) expands only compiler-authored expressions. Literal text is escaped for
   // that one expansion; color and percent escapes are interpreted by zsh itself.
-  const prompt = '${' + (dynamic ? '(e)' : '') + '_promptly_frames[$((_promptly_w=(${COLUMNS:-80}<2?1:${COLUMNS:-80}>1001?1000:${COLUMNS:-80}-1),' + selection + '))]}';
+  const selector = direct ? selection : '$((_promptly_w=(${COLUMNS:-80}<2?1:${COLUMNS:-80}>1001?1000:${COLUMNS:-80}-1),' + selection + '))';
+  const prompt = '${' + (dynamic ? '(e)' : '') + '_promptly_frames[' + selector + ']}';
   const chosen = dynamic ? factored : factored.map((text) => text.replace(/\\([\\$`])/g, '$1'));
   const right = rightPlan(design, inkColor, ellipsis);
   const parts = {
     RECIPE: JSON.stringify(recipe(design)),
+    PREFLIGHT: design.version >= 11
+      ? "[[ ! -o ksharrays ]] || { print -u2 'Promptly requires native zsh indexing. Run unsetopt ksharrays first.'; return 1; }\n(( ${+COLUMNS} )) || COLUMNS=80\n" : '',
+    EMPTY_OK: design.version >= 11 ? ' || true' : '',
+    LEFT_BEFORE: design.version >= 11 ? '${PROMPT-}' : '$PROMPT',
+    PS2_BEFORE: design.version >= 11 ? '${PS2-}' : '$PS2',
     RIGHT_BEFORE: design.version >= 10 ? '${RPROMPT-}' : '$RPROMPT',
     DETACH: design.version >= 10 ? '(( ${+functions[_promptly_detach]} )) && _promptly_detach\n' : '',
     CLEANUP: right.needsContext

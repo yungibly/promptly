@@ -2,6 +2,7 @@ import { Scene, left } from '../scene.js';
 import { random } from '../random.js';
 import { materials } from '../ornaments.js';
 import { emit, fixed, mix, occupied } from './raster.js';
+import { plate, typeset } from './plates.js';
 
 // Horizontal reflection retains subcell resolution in the little bookends.
 function reflect(row, extra = '') {
@@ -18,6 +19,27 @@ function reflect(row, extra = '') {
 }
 
 const inkOf = (c) => c?.bg ? { fg: c.fg ?? c.bg, bg: c.bg, exact: true } : c?.fg ?? 0;
+
+function inset(config, paint, layout, ornament, artist) {
+  const { items, boxes, width, mirror, traits } = plate(config, layout, ornament, artist);
+  const cuts = mirror ? [width] : boxes.map((box) => box.width);
+  const { cells: [row], ...drawing } = paint(width, 1, mirror ? 'none' : config.symmetry, cuts);
+  let from = 0;
+  for (const box of boxes) {
+    const cells = mirror && from ? reflect(row, artist?.reflect) : row.slice(from, from + box.width);
+    box.cells = cells.map((cell) => {
+      const ch = cell?.ch ?? ' ';
+      const text = config.glyphs === 'ascii' ? artist?.ascii?.[ch] ?? fallback(ch) : ch;
+      const ink = traits.mount && !cell?.bg ? { fg: cell?.fg ?? 1, bg: 6, exact: true } : inkOf(cell);
+      return { text, ink };
+    });
+    from += box.width;
+  }
+  const line = typeset(config, items);
+  const input = line.end + 1;
+  return finish(line.scene, config.engine, input, ornament, { ...traits, ...drawing },
+    { box: line.boxes[0], boxes: line.boxes, roles: line.roles, input }, occupied([row]) * (mirror ? 2 : 1));
+}
 
 // On one line, width is a ceiling. All the type and the drawing share one
 // flowing run. Even a motif between the two fields follows their actual values.
@@ -233,16 +255,19 @@ export function miniature(config, draw, artist) {
     a, b, light: mix(a, colors[5], 0.55), deep: mix(b, colors[1], 0.65),
     shadow: mix(b, colors[6], 0.65), spark: colors[4],
   };
-  const paint = (width, rows, symmetry = config.symmetry) => draw({
-    ...config, width, rows, symmetry, detail: (config.complexity - 1) / 9,
+  const paint = (width, rows, symmetry = config.symmetry, cuts = [width]) => draw({
+    ...config, width, rows, symmetry, cuts, detail: (config.complexity - 1) / 9,
     rng: random(config.artSeed, 'structure:' + engine),
     ornament: config.version >= 10 ? random(config.ornamentSeed, 'ornament:' + engine + ':art') : ornament, inks,
   });
+  if (height === 1 && config.version >= 11) return inset(config, paint, layout, ornament, artist);
   if (height === 1) return inline(config, paint, layout, ornament, artist);
   const { arrangement, badge, joined, box, lines, roles, input } = plan(config, layout, ornament);
   const scene = new Scene(height, glyphs);
   const reveal = lines[0].reveal ?? 0;
-  const { cells, ...traits } = paint(box.width, box.rows);
+  // Only the suffix is always visible when the live value can grow across
+  // a prefix of the painting. Give a focal subject the guaranteed interval.
+  const { cells, ...traits } = paint(box.width, box.rows, config.symmetry, [box.width - reveal]);
   if (glyphs === 'ascii') {
     for (const row of cells) for (const cell of row) if (cell) cell.ch = artist?.ascii?.[cell.ch] ?? fallback(cell.ch);
   }

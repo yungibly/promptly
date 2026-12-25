@@ -4,14 +4,15 @@ import { resolve, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createDesign, mutateDesign, recipe, LATEST } from '../src/design.js';
 import { compile } from '../src/compile.js';
-import { preview } from '../src/preview.js';
+import { preview, previewBatch } from '../src/preview.js';
 import { activation, availablePrompt, readDesign, setupFile } from '../src/cli-files.js';
 import { help, engineGuide } from '../src/cli-help.js';
 import { doctor } from '../src/doctor.js';
+import { bench, benchText, fit, fitText } from '../src/diagnostics.js';
 import { palettes } from '../src/palettes.js';
 import { randomSeed } from '../src/random.js';
 import { curate, quality } from '../src/quality.js';
-import { widgetList } from '../src/widgets.js';
+import { widgetList, widgetsFor } from '../src/widgets.js';
 import { engines } from '../src/engines.js';
 import { materials, alphabets } from '../src/ornaments.js';
 import { gallery } from '../src/gallery.js';
@@ -37,6 +38,7 @@ async function main() {
       seed: { type: 'string' }, palette: { type: 'string' },
       short: { type: 'boolean' }, git: { type: 'boolean' }, duration: { type: 'boolean' },
       widgets: { type: 'string' }, clock: { type: 'boolean' }, status: { type: 'string' },
+      json: { type: 'boolean' }, iterations: { type: 'string' }, cwd: { type: 'string' },
       background: { type: 'string' }, weight: { type: 'string' }, 'color-seed': { type: 'string' },
       complexity: { type: 'string' }, label: { type: 'string' }, glyphs: { type: 'string' },
       material: { type: 'string' }, alphabet: { type: 'string' }, symmetry: { type: 'string' },
@@ -72,7 +74,10 @@ async function main() {
     process.stdout.write(`\nMATERIALS\n  ${Object.keys(materials).join(', ')}\n\nALPHABETS\n  ${Object.keys(alphabets).join(', ')}\n`);
     return;
   }
-  if (!['preview', 'gallery', 'explore', 'export', 'inspect', 'mutate'].includes(command)) throw new Error(`Unknown command: ${command}. See --help.`);
+  if (!['preview', 'gallery', 'fit', 'bench', 'explore', 'export', 'inspect', 'mutate'].includes(command)) throw new Error(`Unknown command: ${command}. See --help.`);
+  if (values.json && !['fit', 'bench'].includes(command)) throw new Error('--json is available for fit and bench.');
+  if (values.iterations !== undefined && command !== 'bench') throw new Error('--iterations is available for bench.');
+  if (values.cwd !== undefined && !['preview', 'gallery', 'fit', 'bench'].includes(command)) throw new Error('--cwd is available for preview, gallery, fit and bench.');
   if (values.out && !['export', 'inspect', 'mutate', 'explore'].includes(command)) throw new Error('--out is available for export, inspect, mutate, and explore.');
   if (values.favorites && command !== 'explore') throw new Error('--favorites is available for explore.');
   if (values.program && command !== 'inspect') throw new Error('--program is available for inspect.');
@@ -101,11 +106,11 @@ async function main() {
     if (values.engine === 'network') for (const key of ['spread', 'fragments', 'connectivity']) delete options[key];
   }
   const explorerOptions = {};
-  if (values.status !== undefined && !['preview', 'gallery'].includes(command)) throw new Error('--status is available for preview and gallery.');
+  if (values.status !== undefined && !['preview', 'gallery', 'fit'].includes(command)) throw new Error('--status is available for preview, gallery and fit.');
   if (values.widgets !== undefined || values.clock || values.git || values.duration) {
     const widgets = widgetList(values.widgets ?? base.widgets);
     for (const name of ['git', 'duration', 'clock']) if (values[name] && !widgets.includes(name)) widgets.push(name);
-    if (base.version === 9 && widgets.some((name) => ['git', 'duration', 'ssh', 'root', 'venv'].includes(name))) options.version = LATEST;
+    if (base.version && widgets.some((name) => !widgetsFor(base.version).includes(name))) options.version = LATEST;
     options.widgets = explorerOptions.widgets = widgetList(widgets);
   }
   if (values.short) {
@@ -137,9 +142,14 @@ async function main() {
     : createDesign(options);
   const width = integer(values.width, Math.min(1000, Math.max(10, process.stdout.columns || 100)), 10, 1000, 'Width');
   const color = !values['no-color'] && process.env.NO_COLOR === undefined;
-  const renderOptions = { width, color, status: integer(values.status, 0, 0, 255, 'Status') };
+  const renderOptions = { width, color: color && !values.json, cwd: values.cwd, status: integer(values.status, 0, 0, 255, 'Status') };
 
-  if (command === 'explore') {
+  if (command === 'fit' || command === 'bench') {
+    const report = command === 'fit'
+      ? fit(design, values.width === undefined ? [40, 60, 80, 120] : [width], renderOptions)
+      : bench(design, { ...renderOptions, iterations: integer(values.iterations, 1000, 20, 10000, 'Iterations') });
+    process.stdout.write(values.json ? JSON.stringify(report, null, 2) + '\n' : command === 'fit' ? fitText(report) : benchText(report));
+  } else if (command === 'explore') {
     const { runExplorer } = await import('../src/explorer.js');
     // Interactive use saves to a visible path. A pipe or redirection always
     // gets just the source, even when the picker itself runs on stderr.
@@ -174,11 +184,12 @@ async function main() {
     const context = [`${width} columns`, design.glyphs, ...(design.widgets ?? []), renderOptions.status && `exit ${renderOptions.status}`].filter(Boolean).join('  /  ');
     process.stdout.write(`\n  ${title}    ${faint(context)}\n`);
     const specimens = gallery({ ...options, seed: design.seed }, count);
+    const frames = previewBatch(specimens.map((design) => ({ design, ...renderOptions })), { cwd: values.cwd });
     for (const [i, specimen] of specimens.entries()) {
       const number = String(i + 1).padStart(2, '0');
       const caption = `${number}   ${specimen.engine.padEnd(10)}  --seed ${JSON.stringify(specimen.seed)}`;
       process.stdout.write(`\n${faint(caption)}\n`);
-      process.stdout.write(preview(specimen, renderOptions));
+      process.stdout.write(frames[i].text);
     }
     process.stdout.write('\n');
   }

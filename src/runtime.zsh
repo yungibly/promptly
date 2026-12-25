@@ -3,15 +3,15 @@
 # Precompiled text; zsh pads the gaps on resize. Undo with promptly_off.
 [[ -n ${ZSH_VERSION-} ]] || { printf '%s\n' 'Promptly requires zsh.' >&2; return 1; }
 
-# Retire the renderer when replacing a prompt exported by Promptly < 0.6.
+@@PREFLIGHT@@# Retire the renderer when replacing a prompt exported by Promptly < 0.6.
 (( ${+functions[_promptly_build]} )) && promptly_off
 @@DETACH@@if (( ! ${+_promptly_active} )); then
-  typeset -ga _promptly_saved=( "$PROMPT" "@@RIGHT_BEFORE@@" "$PS2"
+  typeset -ga _promptly_saved=( "@@LEFT_BEFORE@@" "@@RIGHT_BEFORE@@" "@@PS2_BEFORE@@"
     "$options[promptpercent]" "$options[promptsubst]" "$options[promptbang]" "$options[multibyte]" )
 fi
 typeset -g _promptly_active=1
 unset _promptly_rows
-unset -m '_promptly_text<->'
+unset -m '_promptly_text<->'@@EMPTY_OK@@
 @@TEXTS@@
 @@ROWS@@typeset -ga _promptly_frames=(
   @@FRAMES@@
@@ -25,7 +25,7 @@ promptly_off() {
   [[ $_promptly_saved[6] == on ]] && setopt promptbang || unsetopt promptbang
   [[ $_promptly_saved[7] == on ]] && setopt multibyte || unsetopt multibyte
   unset _promptly_active _promptly_saved _promptly_frames _promptly_rows _promptly_rights _promptly_w
-  unset -m '_promptly_text<->'
+  unset -m '_promptly_text<->'@@EMPTY_OK@@
   unfunction promptly_off
   return 0
 }
