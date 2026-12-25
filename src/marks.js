@@ -56,7 +56,7 @@ export function rasterize(tree) {
         break;
       }
       case 'mark': put(node.x, node.y, { kind: 'mark', ink: node.ink, tone: node.tone ?? 0 }); break;
-      case 'pixel': put(node.x, node.y, { kind: 'pixel', ink: node.ink, level: node.level }); break;
+      case 'pixel': put(node.x, node.y, { kind: 'pixel', ink: node.ink, level: node.level, ...(node.eighths ? { eighths: true } : {}) }); break;
       case 'text': {
         const token = slot++;
         for (let x = 0; x < node.width; x++) put(node.x + x, node.y, { kind: 'text', ink: node.ink, slot: token });

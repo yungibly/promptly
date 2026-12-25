@@ -56,7 +56,7 @@ export function testHugging({ tui, state, check, eventually, snapshot, output, c
     ['live-v8/30', 'prompt'], ['live-v8/6', 'prompt'], ['live-v8/32', 'prompt'], ['live-v8/0', 'prompt']];
   tui('resize', '120', '24');
   for (const [seed, engine] of relations) {
-    const compact = createDesign({ seed, engine });
+    const compact = createDesign({ version: 8, seed, engine });
     const source = `${output}/${seed.replace('/', '-')}.zsh`;
     writeFileSync(source, compile(compact));
     for (const leaf of ['a', 'a-much-longer-directory/with/several/levels']) {

@@ -4,7 +4,7 @@ import { curate } from './quality.js';
 
 const domains = ['artSeed', 'layoutSeed', 'roleSeed', 'motifSeed', 'interactionSeed'];
 const noPins = () => ({ shape: false, layout: false, colors: false, fragments: [] });
-const savedColors = (design) => Object.fromEntries(['palette', 'colorSeed', 'colors', 'colorProgram'].filter((key) => design[key] !== undefined).map((key) => [key, design[key]]));
+const savedColors = (design) => Object.fromEntries(['palette', 'background', 'colorSeed', 'colors', 'colorProgram'].filter((key) => design[key] !== undefined).map((key) => [key, design[key]]));
 
 export function explorerFragments(design) {
   if (design.version < 7 || design.engine !== 'assembly') return [];
@@ -17,8 +17,10 @@ export function explorerFragments(design) {
 
 export function createExplorerState({ design, options = {}, favorites = [] } = {}) {
   if (!Array.isArray(favorites) || favorites.length > 100) throw new Error('Favorites must be an array of at most 100 recipes.');
+  const current = design ?? createDesign(options);
+  const preferences = current.version >= 9 ? { background: current.background, widgets: current.widgets, user: current.user, pathDepth: current.pathDepth } : {};
   return {
-    current: design ?? createDesign(options), options: { ...options }, pins: noPins(),
+    current, options: { ...preferences, ...options }, pins: noPins(),
     favorites: favorites.map((value) => recipe(fromRecipe(value))),
   };
 }
@@ -56,15 +58,25 @@ function reroll(state, seed) {
 }
 
 export function explorerAction(state, action) {
+  if (action.type === 'clock' && state.current.version >= 9) {
+    const widgets = [...state.current.widgets];
+    const index = widgets.findIndex((name) => name === 'clock' || name === 'clock12');
+    if (index < 0) widgets.push('clock');
+    else if (widgets[index] === 'clock') widgets[index] = 'clock12';
+    else widgets.splice(index, 1);
+    return { ...state, current: { ...state.current, widgets }, options: { ...state.options, widgets } };
+  }
   if (action.type === 'reroll') {
     if (action.seed !== undefined) return reroll(state, action.seed);
     // A random reroll keeps the strongest of several candidates of one engine.
+    const { shape, layout, fragments } = state.pins;
+    const options = shape || layout || fragments.length ? undefined : state.options;
     const states = new Map();
     const best = curate((seed) => {
       const next = reroll(state, seed);
       states.set(next.current, next);
       return next.current;
-    }, Array.from({ length: 5 }, randomSeed));
+    }, Array.from({ length: 5 }, randomSeed), options);
     return states.get(best);
   }
   if (action.type === 'pin') {

@@ -1,6 +1,7 @@
+import { miniature, stroke } from './miniature.js';
 import { Scene } from '../scene.js';
 import { random } from '../random.js';
-import { ramp, palette, braille, halfBlocks, emit, fixed, clamp, occupied, grid } from './raster.js';
+import { ramp, mix, palette, braille, halfBlocks, emit, fixed, clamp, occupied, grid } from './raster.js';
 import { roles, line, paint, marker } from './stage.js';
 import { compact } from './compact.js';
 
@@ -69,7 +70,78 @@ function frost(rng, { w, h, seeds, blocked, particles, stick }) {
   return dots;
 }
 
+// A runner with alternating leaves and flowering tips. In two rows and up
+// the nodes send stems upward. Every flower grows from the same root system.
+function garden({ width, rows, rng, ornament, inks, density, fragments, weight, detail, symmetry }) {
+  const w = width * 2, h = rows * 4, dots = grid(w, h);
+  const blossom = ornament.pick(['✿', '❀', '✦', '✧', '❁']);
+  const kind = rows > 1 ? rng.pick(['sprigs', 'fern']) : rng.pick(['vine', 'vine', 'frond', 'bloom']);
+  if (kind === 'bloom') {
+    // Grow opposite leaves in pairs, then unfurl the tips. An even strip
+    // has room for one extra leaf on the side the plant leans toward.
+    const middle = Math.floor(width / 2);
+    const center = width % 2 || rng.chance(0.5) ? middle : middle - 1;
+    const curled = rng.chance(0.5);
+    const shade = mix(inks.deep, inks.a, 0.25 + 0.7 * detail);
+    const band = Array.from({ length: width }, (_, i) => {
+      const d = Math.abs(i - center), side = Number(i > center);
+      if (!d) return { ch: blossom, fg: inks.spark };
+      if ((curled && d === 1) || d === 3 && detail > 0.4) return { ch: '❧☙'[side], fg: shade };
+      if (d >= 3) return { ch: d === 3 ? '·' : '✧', fg: inks.b };
+      return { ch: (d === 1 ? '◣◢' : '◥◤')[side], fg: d === 1 ? shade : inks.b };
+    });
+    return { kind, cells: [band] };
+  }
+  const mirrored = symmetry === 'mirror';
+  const buds = [];
+  const gap = Math.max(3, Math.round(8 - 1.5 * density - 3 * detail));
+  const count = clamp(Math.round(width / gap), 1, fragments + 2);
+  const lean = mirrored ? 0 : rng.next() * 3 - 1.5;
+  const baseY = h - (rows > 1 ? 1.6 : 2.5), swing = rows > 1 ? 0.6 : 1.05;
+  const stem = (x) => kind === 'frond' ? 1.5 + Math.cos(Math.PI * x / (w - 1))
+    : baseY + swing * Math.cos((x / (w - 1) - 0.5) * (count + 1) * Math.PI + lean);
+  const brush = 0.64 + 0.2 * weight + 0.14 * detail;
+  const leaf = (x, y, dir) => {
+    stroke(dots, [[x, y], [x + dir * 2, y - 1.3]], brush, () => inks.a);
+    stroke(dots, [[x + dir, y - 0.6], [x + dir * 2.5, y - 0.5]], brush, () => inks.a);
+  };
+  stroke(dots, Array.from({ length: w }, (_, x) => [x, stem(x)]), brush, () => inks.deep);
+  if (kind === 'frond') {
+    for (let x = 1; x < w - 3; x += detail > 0.5 ? 3 : 4) {
+      const tip = stem(x) < 1.5 ? 3 : 0;
+      stroke(dots, [[x, stem(x)], [x + 1.5, tip]], brush, () => inks.a);
+    }
+    const cells = braille(dots);
+    cells[0][width - 1] = { ch: blossom, fg: inks.spark };
+    return { kind, cells };
+  }
+  for (let i = 0; i < count; i++) {
+    const cx = Math.floor((i + 0.5) * width / count), x = 2 * cx;
+    if (rows === 1) {
+      const u = Math.max(0, x - 4);
+      if (stem(u) > 1.4) leaf(u, stem(u), -1);
+      else stroke(dots, [[u, stem(u)], [u - 1.5, 3]], 0.9, () => inks.a);
+      buds.push([cx, 0]);
+      continue;
+    }
+    const y = rows > 2 && count > 1 && i % 2 === 0 ? 1 : 0;
+    const base = clamp(x + lean * 2, 1, w - 2), top = y * 4 + 2;
+    const mid = (top + stem(base)) / 2;
+    stroke(dots, [[base, stem(base)], [x, mid], [x + 0.5, top]], brush, () => inks.b);
+    leaf(x, mid + 0.6, i % 2 ? -1 : 1);
+    if (detail > 0.4 || kind === 'fern') leaf(x, mid + 1.6, i % 2 ? 1 : -1);
+    if (kind === 'fern') {
+      leaf(x, top + 1, 1);
+      leaf(x, top, -1);
+    } else buds.push([cx, y]);
+  }
+  const cells = braille(dots);
+  for (const [x, y] of buds) cells[y][x] = { ch: blossom, fg: inks.spark };
+  return { kind, cells };
+}
+
 export function growth(config) {
+  if (config.version >= 9 && config.height <= 3) return miniature(config, garden);
   // One to three rows: one braille vine rooted beside the text (or above it,
   // at the text's start or end), crawling along the band and ending in buds.
   if (config.height <= 3) return compact(config, 'growth', { kinds: ['vine'], arrangements: ['trail', 'beside', 'above'], fades: false, art: (kind, rng, options) => {
@@ -89,7 +161,7 @@ export function growth(config) {
   const colors = palette(config.colors, material);
   const text = roles(config, layout);
   const scene = new Scene(height, config.glyphs);
-  const rows = height - 1, inputRow = height - 1;
+  const inputRow = height - 1;
   const textWidth = text.reduce((sum, r) => sum + r.width + 2, -2);
   // Frost is a bold half-block coral; branches are a fine braille pen line.
   // The kind of growth decides where the text sits, so it belongs to layout:
@@ -99,13 +171,15 @@ export function growth(config) {
   // reaches toward. Branches leave the marker or the ends of the text line.
   const source = kind === 'frost' ? 'ground' : layout.chance(0.5) ? 'text' : 'marker';
   const above = kind === 'frost' && layout.chance(0.5);
+  const inside = source === 'text' || above;
+  const rows = config.version >= 9 && !inside ? inputRow - 1 : inputRow;
   let markerX;
-  if (source === 'text' || above) {
+  if (inside) {
     line(text, above ? 0 : layout.int(0, rows - 1), layout.pick([2, 4, layout.int(2, Math.max(2, 40 - textWidth))]));
     markerX = layout.pick([0, 0, 1]);
   } else {
-    line(text, inputRow, 1);
-    markerX = textWidth + 3;
+    line(text, rows, 1);
+    markerX = config.version >= 9 ? 0 : textWidth + 3;
   }
   const cols = Math.min(79, Math.max(48, layout.int(textWidth + 24, 79)));
   const sx = fine ? 2 : 1, sy = fine ? 4 : 2, w = cols * sx, h = rows * sy;

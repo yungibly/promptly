@@ -93,7 +93,8 @@ test('small exports contain only text, parameter arithmetic, and undo support', 
 
 test('literal inks compile to native colors and reject anything but six-digit hex', () => {
   const design = createCurrentDesign({ seed: 'literal-ink', engine: 'surface' });
-  design.scene.text(0, { at: 0, offset: 0 }, '▀', { fg: '#FFAA00', bg: '#102030' });
+  // Isolate the ink under test from generated live fields and artwork.
+  design.scene = new Scene(1).text(0, left(), '▀', { fg: '#FFAA00', bg: '#102030' });
   const source = compile(design);
   assert.ok(source.includes('%K{#102030}') && source.includes('%F{#FFAA00}'));
   for (const ink of ['#12345', 'red', '#123456}%F{#000000', '#gggggg']) {

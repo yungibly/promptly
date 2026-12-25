@@ -1,0 +1,105 @@
+{
+  "version": 9,
+  "seed": "quartz/12",
+  "style": "compose",
+  "palette": "generated",
+  "complexity": 9,
+  "glyphs": "unicode",
+  "label": "",
+  "background": "dark",
+  "user": true,
+  "pathDepth": 0,
+  "widgets": [
+    "status",
+    "jobs"
+  ],
+  "info": true,
+  "material": "double",
+  "alphabet": "granular",
+  "symmetry": "none",
+  "height": 1,
+  "density": 0.444,
+  "ornamentSeed": "quartz/12",
+  "engine": "tiles",
+  "spread": 0.483,
+  "fragments": 5,
+  "connectivity": 0,
+  "weight": 0.539,
+  "artSeed": "quartz/12",
+  "layoutSeed": "quartz/12",
+  "roleSeed": "quartz/12",
+  "motifSeed": "quartz/12",
+  "interactionSeed": "quartz/12",
+  "fragmentSeeds": {},
+  "colorSeed": "quartz/12",
+  "colors": [
+    "#507e7e",
+    "#50a6b8",
+    "#00d5d6",
+    "#00b4ed",
+    "#00edb7",
+    "#e0f1f1",
+    "#193434"
+  ],
+  "colorProgram": {
+    "generator": "chromatic-relationships/2",
+    "space": "oklch",
+    "baseHue": 195.743354,
+    "hueSpread": 34.326582,
+    "counter": -26.943152,
+    "chroma": 0.15793,
+    "referenceBackground": "#242733",
+    "surfaceIndex": 6,
+    "roles": [
+      {
+        "role": "quiet",
+        "lightness": 0.56,
+        "chroma": 0.050538,
+        "hue": 195.743354,
+        "hex": "#507e7e"
+      },
+      {
+        "role": "line",
+        "lightness": 0.68,
+        "chroma": 0.086862,
+        "hue": 212.906645,
+        "hex": "#50a6b8"
+      },
+      {
+        "role": "accent1",
+        "lightness": 0.79,
+        "chroma": 0.134658,
+        "hue": 195.743354,
+        "hex": "#00d5d6"
+      },
+      {
+        "role": "accent2",
+        "lightness": 0.72,
+        "chroma": 0.14359,
+        "hue": 230.069936,
+        "hex": "#00b4ed"
+      },
+      {
+        "role": "accent3",
+        "lightness": 0.84,
+        "chroma": 0.168525,
+        "hue": 168.800202,
+        "hex": "#00edb7"
+      },
+      {
+        "role": "text",
+        "lightness": 0.945,
+        "chroma": 0.018,
+        "hue": 195.743354,
+        "hex": "#e0f1f1"
+      },
+      {
+        "role": "surface",
+        "lightness": 0.305,
+        "chroma": 0.032952,
+        "hue": 195.743354,
+        "hex": "#193434"
+      }
+    ]
+  }
+}

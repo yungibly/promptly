@@ -83,7 +83,7 @@ export class Scene {
     // reservation with one ink per glyph, revealed wherever the text ends.
     const fill = { text: checkGlyphs(glyphText(pad.text ?? ' ', this.glyphs), 96), ink: pad.ink ?? 0 };
     if (Array.isArray(fill.ink) && fill.ink.length !== [...fill.text].length) throw new Error('A textured pad needs one ink per glyph.');
-    this.runs.push({ kind: 'slot', row, x, role: first.role, width, text: ' '.repeat(width), ink: first.ink, align: 'left', minWidth: 0, parts: checked, pad: fill });
+    this.runs.push({ kind: 'slot', row, x, role: first.role, width, text: ' '.repeat(width), ink: first.ink, align: 'left', minWidth: 0, parts: checked, pad: fill, ...(pad.flow ? { flow: true } : {}) });
     return this;
   }
   fill(row, x, end, text = '─', ink = 0, minWidth = 0) {

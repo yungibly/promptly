@@ -1,11 +1,38 @@
-import { createDesign } from './design.js';
-import { occupancy } from './measure.js';
-import { quality } from './quality.js';
+import { createDesign, resolveFootprint } from './design.js';
+import { coverage, quadrants, measure } from './measure.js';
+import { scoreTolerance, scoreViews } from './quality.js';
 
-// Describe the final occupied medium at several scales. Color names and glyph
-// fallback cannot manufacture variety; fields remain measurable reservations.
-export function signature(input) {
-  const { design, rows, width: WIDTH, grid, roleGrid } = occupancy(input);
+// Compare art before, between and after the words in separate strips. A
+// leading crest, a divider and a trailing crest are different compositions.
+function inlineShape({ rows, fields, roleGrid, cursor, grid, glyphs }) {
+  const result = Array(3 * 17).fill(0);
+  if (rows !== 1) return [...result, 0, 0, 0];
+  const start = fields[0]?.start ?? roleGrid[0].findIndex(Boolean);
+  const end = fields.at(-1)?.end ?? roleGrid[0].findLastIndex(Boolean) + 1;
+  const strips = [[], [], []];
+  for (let x = 0; x < cursor - 2; x++) {
+    const kind = grid[0][x], char = glyphs[0][x];
+    if (!kind || roleGrid[0][x]) continue;
+    const strip = strips[x < start ? 0 : x >= end ? 2 : 1];
+    strip.push(quadrants(kind, char));
+  }
+  // Each strip contributes a length and four bins of four quadrants.
+  for (const [i, strip] of strips.entries()) {
+    const index = i * 17;
+    result[index] = Math.min(1, strip.length / 10);
+    for (const [x, pixels] of strip.entries()) {
+      const bin = Math.floor(x * 4 / strip.length);
+      for (const [j, value] of pixels.entries()) result[index + 1 + bin * 4 + j] += value * 0.25 / Math.ceil(strip.length / 4);
+    }
+  }
+  const surface = (role) => fields.some((f) => f.role === role && grid[0][f.start] === 3) ? 0.5 : 0;
+  return [...result, fields[0]?.role === 'directory' ? 0.55 : 0, surface('username'), surface('directory')];
+}
+
+// Compare silhouettes, live text positions and the medium around the words.
+// Two equally sized boxes can hold a trace, a solid bed, or a staircase.
+function geometry([home, project, deep]) {
+  const { cursor, rows, width: WIDTH, grid, roleGrid, glyphs, fields } = project;
   const total = grid.flat().filter(Boolean).length;
   const count = (predicate) => grid.reduce((n, row, y) => n + row.filter((cell, x) => predicate(cell, x, y)).length, 0);
   const rowMass = grid.map((row) => row.filter(Boolean).length / WIDTH);
@@ -41,6 +68,24 @@ export function signature(input) {
     for (let y = 0; y < rows; y++) for (let x = 0; x < WIDTH; x++) if (grid[y][x]) result[Math.min(ny - 1, Math.floor(y * ny / rows)) * nx + Math.floor(x * nx / WIDTH)]++;
     return result.map((n) => n / Math.ceil(WIDTH / nx) / Math.ceil(rows / ny) * 0.45);
   };
+  const text = ['username', 'directory'].flatMap((role) => {
+    const field = fields.find((f) => f.role === role);
+    return field ? [field.start / WIDTH, (field.row + 0.5) / rows] : [0, 0];
+  });
+  const art = Math.max(1, count((cell, x, y) => cell && !roleGrid[y][x]));
+  // Give dots, rules and brackets the same opportunity to stand out as
+  // diagonals. A single broad "line art" category hides their differences.
+  const medium = [/[⠁-⣿]/, /[▀-▟]/, /[╱╲╳]/, /[╭╮╯╰┌-╋]/,
+    /[─╴╶]/, /[═━╺╸]/, /[┄┅┈┉]/, /[│┃║┆]/, /[()\[\]⟨⟩]/, /[·•▪]/, /[◇◆○◈]/].map((pattern) =>
+    count((cell, x, y) => cell && cell !== 3 && !roleGrid[y][x] && pattern.test(glyphs[y][x])) / art * 0.65);
+  const relief = Array(20).fill(0);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < WIDTH; x++) {
+    if (!roleGrid[y][x]) relief[Math.floor(x / 4)] += coverage(grid[y][x], glyphs[y][x]) / (4 * rows);
+  }
+  // Measure how much art recedes when the path grows. A blank reservation
+  // and a trail that extends all the way to the input behave differently.
+  const exposed = (view) => view.pads.reduce((sum, pad) =>
+    sum + view.grid[pad.row].slice(pad.start, pad.end).filter(Boolean).length, 0);
   // Keep vertical scale visible beside the many spatial bins: a tall sparse
   // specimen should not disappear from exploration behind medium-height detail.
   return [rows / 6, (maxX - minX + 1) / WIDTH, total / (rows * WIDTH),
@@ -49,53 +94,89 @@ export function signature(input) {
     count((c, x, y) => c && roleGrid[y][x]) / Math.max(1, total),
     Math.min(1, components.length / 24), Math.max(0, ...components) / Math.max(1, total),
     transitions / (rows * WIDTH), Math.min(1, gaps / 20), maxGap / WIDTH,
-    design.cursor / WIDTH, ...Array.from({ length: 12 }, (_, i) => (rowMass[i] ?? 0) * 0.6),
+    ...text, ...medium, ...relief, ...inlineShape(project), exposed(home) / 40, exposed(deep) / 40,
+    home.cursor / WIDTH, cursor / WIDTH, deep.cursor / WIDTH,
+    ...Array.from({ length: 12 }, (_, i) => (rowMass[i] ?? 0) * 0.6),
     ...Array.from({ length: 16 }, (_, i) => columnMass.slice(i * 5, i * 5 + 5).reduce((a, b) => a + b, 0) / 5 * 0.4),
     ...bins(4, 3), ...bins(16, 6)];
 }
 
+export const signature = (input) => geometry(measure(input));
+
+function candidates(options, count) {
+  // A saved recipe carries pinned component seeds. As with --from + --seed,
+  // a new master seed asks for new geometry without changing other controls.
+  const config = { ...options };
+  if (config.version >= 7) {
+    for (const key of ['artSeed', 'layoutSeed', 'roleSeed', 'motifSeed', 'interactionSeed', 'fragmentSeeds', 'ornamentSeed']) delete config[key];
+  }
+  // Sample cheap footprints first. Give infrequent engines enough attempts
+  // to compete on quality, keeping drawing work near eight designs per slot.
+  const buckets = new Map();
+  const size = 256;
+  const base = String(options.seed ?? 'gallery');
+  let tall = 0;
+  for (let i = 1; i <= size; i++) {
+    const suffix = '/' + i;
+    const seed = base.slice(0, 256 - suffix.length) + suffix;
+    const { engine, height } = resolveFootprint(config, seed);
+    if (height > 3) tall++;
+    if (!buckets.has(engine)) buckets.set(engine, []);
+    buckets.get(engine).push(seed);
+  }
+  const perEngine = Math.max(3, Math.ceil(count * 8 / buckets.size));
+  const pool = [];
+  for (const seeds of buckets.values()) {
+    const group = seeds.slice(0, perEngine).map((seed) => {
+      const design = createDesign({ ...config, seed });
+      const views = measure(design);
+      return { design, vector: geometry(views), score: scoreViews(views).score, distance: Infinity };
+    });
+    // Protect compact choices even in a pool where large art scores better.
+    for (const tall of [false, true]) {
+      const peers = group.filter(({ design }) => (design.height > 3) === tall);
+      if (!peers.length) continue;
+      peers.sort((a, b) => b.score - a.score);
+      const cutoff = peers[Math.ceil(peers.length * 0.6) - 1].score - scoreTolerance;
+      pool.push(...peers.filter((item) => item.score >= cutoff));
+    }
+  }
+  return { pool, tallQuota: Math.round(count * tall / size) };
+}
+
+const distance = (a, b) => Math.sqrt(a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0));
+
 export function gallery(options, count) {
-  const make = (i) => createDesign({ ...options, seed: `${options.seed}/${i + 1}` });
-  const first = make(0);
-  const pool = Array.from({ length: count * 8 }, (_, i) => {
-    const design = i ? make(i) : first;
-    return { design, vector: signature(design), score: quality(design).score, distance: Infinity };
-  });
-  // Drop each engine's weakest specimens before maximizing variety, so the
-  // most distant candidate is not simply the most broken one. Ranking within
-  // an engine keeps the engine mix intact.
-  const groups = new Map();
-  for (const item of pool) groups.set(item.design.engine, [...groups.get(item.design.engine) ?? [], item]);
-  const candidates = [...groups.values()].flatMap((group) => {
-    const keep = Math.max(1, Math.ceil(group.length * 0.6));
-    return [...group].sort((a, b) => b.score - a.score).slice(0, keep);
-  }).sort((a, b) => pool.indexOf(a) - pool.indexOf(b));
-  const distance = (a, b) => a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0);
-  // Start near the pool's geometric center, then maximize distance from designs
-  // already shown. The first seed has no special privilege in the collection.
-  const center = candidates[0].vector.map((_, i) => candidates.reduce((sum, c) => sum + c.vector[i], 0) / candidates.length);
-  candidates.sort((a, b) => distance(a.vector, center) - distance(b.vector, center));
-  // Distance alone favors the tallest specimens, so tall ones (more than three
-  // rows) get the pool's share of the collection. Families that only come tall
-  // still get their place.
-  const tall = ({ design }) => design.height > 3;
-  const onlyTall = new Set(candidates.map(({ design }) => design.engine)
-    .filter((engine) => candidates.every((item) => item.design.engine !== engine || tall(item))));
-  const tallQuota = Math.max(onlyTall.size, Math.round(count * candidates.filter(tall).length / candidates.length));
-  const chosen = [candidates.shift()];
-  while (chosen.length < count && candidates.length) {
-    const latest = chosen.at(-1).vector;
-    for (const candidate of candidates) candidate.distance = Math.min(candidate.distance, distance(candidate.vector, latest));
-    const engineCounts = Object.fromEntries(candidates.map(({ design }) => [design.engine, chosen.filter((item) => item.design.engine === design.engine).length]));
-    const leastRepresented = Math.min(...Object.values(engineCounts));
-    // Families that only come tall keep a reserved place until they appear.
-    const reserved = [...onlyTall].filter((engine) => engineCounts[engine] === 0).length;
-    const roomForTall = chosen.filter(tall).length + reserved < tallQuota;
-    candidates.sort((a, b) => b.distance - a.distance);
-    const due = ({ design }) => engineCounts[design.engine] === leastRepresented;
-    let index = candidates.findIndex((item) => due(item) && (roomForTall || !tall(item) || (onlyTall.has(item.design.engine) && !engineCounts[item.design.engine])));
-    if (index < 0) index = candidates.findIndex(due);
-    chosen.push(candidates.splice(index, 1)[0]);
+  const { pool, tallQuota } = candidates(options, count);
+  const counts = new Map(pool.map(({ design }) => [design.engine, 0]));
+  const onlyTall = [...counts.keys()].filter((engine) => !pool.some(({ design }) => design.engine === engine && design.height <= 3));
+  const rounds = Math.floor(count / counts.size);
+  const center = pool[0].vector.map((_, i) => pool.reduce((sum, c) => sum + c.vector[i], 0) / pool.length);
+  let remainingTall = Math.max(onlyTall.length * rounds, tallQuota);
+  const chosen = [];
+  while (chosen.length < count && pool.length) {
+    const least = Math.min(...pool.map(({ design }) => counts.get(design.engine)));
+    const reserved = onlyTall.reduce((sum, engine) => sum + Math.max(0, rounds - counts.get(engine)), 0);
+    let best = -1, rank = -Infinity;
+    for (const [i, item] of pool.entries()) {
+      const { engine, height } = item.design;
+      // Update distances even when this family must wait for the next round.
+      if (chosen.length) item.distance = Math.min(item.distance, distance(item.vector, chosen.at(-1).vector));
+      if (counts.get(engine) !== least) continue;
+      const required = onlyTall.includes(engine) && counts.get(engine) < rounds;
+      if (height > 3 && remainingTall <= reserved && !required) continue;
+      // Begin near the pool center. Then favor new shapes, with diminishing
+      // returns for extreme outliers so a poor composition never wins on size.
+      const novelty = chosen.length ? item.distance / (1 + item.distance) : 1 / (1 + distance(item.vector, center));
+      const value = item.score + novelty;
+      if (value > rank) { best = i; rank = value; }
+    }
+    if (best < 0) best = pool.findIndex(({ design }) => counts.get(design.engine) === least);
+    const [entry] = pool.splice(best, 1);
+    const { engine, height } = entry.design;
+    if (height > 3) remainingTall--;
+    counts.set(engine, counts.get(engine) + 1);
+    chosen.push(entry);
   }
   return chosen.map(({ design }) => design);
 }

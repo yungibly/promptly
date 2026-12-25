@@ -1,5 +1,7 @@
 import { emitKeypressEvents } from 'node:readline';
-import { readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { planAt, widthPlan } from './reflow.js';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { compile } from './compile.js';
@@ -32,9 +34,13 @@ function focusFragment(design, id) {
 
 function fragmentBounds(design, fragment, width) {
   if (!fragment) return '';
-  if (width < 80) return 'art hidden below 80 columns';
+  if (planAt(widthPlan(design), width - 1)?.composition !== design) return 'compact view';
   const pieces = design.program?.derivation?.pieces?.filter((piece) => piece.fragmentId === fragment.id) ?? [];
   const bounds = pieces.map(({ rect }) => {
+    const identity = design.program.identity;
+    // A flowing username can move the whole strip. Give the local position
+    // inside the artwork rather than a stale column from the planning canvas.
+    if (identity?.artX) return `strip +${rect.x}  ${rect.width}x${rect.height}`;
     const x = fragmentAnchor(rect);
     const column = Math.floor(x.at * (width - 2) / 1000) + x.offset + 1;
     const row = (design.program.rowMap?.[rect.y] ?? rect.y) + 1;
@@ -89,30 +95,56 @@ export function explorerFrame(state, view, { columns = 100, rows = 24, color = t
   const fragmentIndex = Math.max(0, Math.min(pieces.length - 1, view.fragmentIndex ?? 0));
   const fragment = pieces[fragmentIndex];
   const focused = !!view.focus && !!fragment && !comparison;
+  const engine = displayed.engine;
+  const interactive = state.current.version >= 9;
+  const toggle = interactive ? ' | t clock' : '';
   const controls = columns >= 100 ? [
-    'Space reroll | s shape | l layout | c colors | Up/Down focus fragment | p pin | v full/focus',
+    'Space reroll | s shape | l layout | c colors' + toggle + (fragment ? ' | Up/Down focus | p pin | v full' : ''),
     'f save | [/] browse | Tab compare | Enter use | PgUp/Dn scroll | e export | q quit',
   ] : [
     'Space reroll | s shape | l layout | c colors',
-    'Up/Down focus | p pin | v full/focus | f save',
-    '[/] browse | Tab compare | Enter use',
-    'PgUp/Dn scroll | e export | q quit',
+    ...(fragment ? ['Up/Down focus | p pin | v full/focus'] : []),
+    'f save | [/] browse | Tab compare | Enter use',
+    'PgUp/Dn scroll' + toggle + ' | e export | q quit',
   ];
-  // Leave the bottom terminal row unused to prevent wrapping/scrolling the UI.
-  const visibleRows = Math.max(1, rows - 10 - controls.length);
-  const art = render(focused && color ? focusFragment(displayed, fragment.id) : displayed, { width, color }).replace(/\n$/, '').split('\n');
-  const scroll = Math.max(0, Math.min(view.scroll ?? 0, art.length - visibleRows));
   const pins = ['shape', 'layout', 'colors'].map((name) => `${name} ${state.pins[name] ? 'PINNED' : 'open'}`).join('   ');
-  const fragmentText = fragment ? `Fragment ${fragmentIndex + 1}/${pieces.length}: ${fragment.label}  ${state.pins.fragments.includes(fragment.id) ? '[PINNED]' : '[open]'}${focused ? ' FOCUS' : ''} | ${fragmentBounds(state.current, fragment, width)}` : 'Fragments: select an assembly design to pin individual pieces';
-  const favoriteText = state.favorites.length ? `Favorites ${state.favorites.length} | Reference ${favoriteIndex + 1}: ${reference.seed} | Tab switches views` : `Favorites 0 | f keeps a design ${favoritesFile ? 'in your favorites file' : 'for this session'}`;
-  const heading = comparison ? `REFERENCE ${favoriteIndex + 1}/${state.favorites.length} | Enter adopts it; e exports CURRENT` : 'CURRENT | Space rolls another design; pinned parts stay';
-  const detail = `${displayed.engine} | seed ${displayed.seed} | complexity ${displayed.complexity} | ${displayed.scene.rows} rows`;
-  const status = view.message || (art.length > visibleRows ? `Preview rows ${scroll + 1}-${Math.min(art.length, scroll + visibleRows)} of ${art.length}; PgUp/PgDn scroll` : out ? `Export destination: ${out}` : 'Export writes sourceable zsh to stdout and closes the explorer.');
-  const lines = [line(`PROMPTLY / explore    ${heading}`, '1'), line(detail, '38;2;150;160;180'), ''];
-  for (const row of art.slice(scroll, scroll + visibleRows)) lines.push(`  ${row}${color ? '\x1b[0m' : ''}`);
-  while (lines.length < visibleRows + 3) lines.push('');
-  lines.push('', line(`Pins: ${pins}`, '38;2;115;212;208'), line(fragmentText), line(favoriteText, '38;2;150;160;180'));
-  lines.push(...controls.map((text) => line(text, '38;2;150;160;180')), line(status));
+  const heading = comparison ? `REFERENCE ${favoriteIndex + 1}/${state.favorites.length} | Enter adopts it, e exports CURRENT` : 'CURRENT | ' + engine;
+  const detail = `seed ${displayed.seed} | detail ${displayed.complexity}/10 | ${displayed.scene.rows} row${displayed.scene.rows === 1 ? '' : 's'}`;
+  const widgets = displayed.widgets?.join(', ') || 'off';
+  const favoriteText = state.favorites.length ? `Favorites ${state.favorites.length} | Reference ${favoriteIndex + 1}  ${reference.seed}` : `Favorites 0 | f saves ${favoritesFile ? 'to your favorites file' : 'for this session'}`;
+  const accent = displayed.background === 'light' ? '38;2;18;94;110' : '38;2;119;218;204';
+  const quiet = displayed.background === 'light' ? '38;2;80;91;108' : '38;2;165;177;196';
+  const title = [line(`  PROMPTLY    ${heading}`, '1;' + accent), line('  ' + detail, quiet), ''];
+  const footer = [
+    line('  Pins   ' + pins, accent),
+    ...(fragment ? [line(`  Fragment ${fragmentIndex + 1}/${pieces.length}: ${fragment.label}  ${state.pins.fragments.includes(fragment.id) ? '[PINNED]' : '[open]'}${focused ? ' FOCUS' : ''} | ${fragmentBounds(state.current, fragment, width)}`)] : []),
+    line('  ' + favoriteText, quiet),
+    '',
+    ...controls.map((text) => line('  ' + text)),
+  ];
+  // Keep a final, unused row so resizing never scrolls the UI.
+  const visibleRows = Math.max(1, rows - title.length - footer.length - 3);
+  const target = focused && color ? focusFragment(displayed, fragment.id) : displayed;
+  const sample = (settings = {}) => render(target, { width, color, ...settings }).replace(/\n$/, '').split('\n');
+  const art = sample();
+  const scroll = Math.max(0, Math.min(view.scroll ?? 0, art.length - visibleRows));
+  const picture = (row) => `  ${row}${color ? '\x1b[0m' : ''}`;
+  const stage = art.slice(scroll, scroll + visibleRows).map(picture);
+  if (displayed.version >= 9 && displayed.scene.rows === 1 && visibleRows >= 5) {
+    stage.unshift(line(`  Working directory   /   ${widgets}`, quiet));
+    const cwd = homedir();
+    const home = existsSync(cwd);
+    stage.push('', line(`  ${home ? 'Home' : 'Current path'}   /   after exit 1`, quiet),
+      picture(sample({ status: 1, cwd: home ? cwd : undefined, command: 'ls -la' })[0]));
+    if (visibleRows >= 8) {
+      stage.push('', line('  Split pane   /   40 columns', quiet),
+        picture(sample({ width: 40, command: 'pwd' })[0]));
+    }
+  }
+  const status = view.message || (art.length > visibleRows ? `Preview rows ${scroll + 1}-${Math.min(art.length, scroll + visibleRows)} of ${art.length}` : out ? `Export to ${out}` : 'e writes the current zsh prompt to stdout and exits.');
+  const lines = [...title, ...stage];
+  while (lines.length < title.length + visibleRows) lines.push('');
+  lines.push('', ...footer, line('  ' + status, view.message ? accent : quiet));
   return { text: lines.slice(0, rows - 1).join('\r\n'), previewRows: art.length, visibleRows };
 }
 
@@ -129,7 +161,11 @@ export async function runExplorer({ design, options = {}, favoritesFile, out, fo
   const renderCached = (candidate, settings) => {
     let sizes = cached.get(candidate);
     if (!sizes) cached.set(candidate, sizes = new Map());
-    const key = `${settings.width}/${settings.color}`;
+    const key = JSON.stringify(settings);
+    if (candidate.widgets?.some((key) => key.startsWith('clock'))) {
+      const minute = Math.floor(Date.now() / 60000);
+      if (sizes.minute !== minute) { sizes.clear(); sizes.minute = minute; }
+    }
     if (!sizes.has(key)) sizes.set(key, render(candidate, settings));
     return sizes.get(key);
   };
@@ -186,6 +222,11 @@ export async function runExplorer({ design, options = {}, favoritesFile, out, fo
         if (key.name === 'space' || text === ' ' || letter === 'r') {
           state = explorerAction(state, { type: 'reroll' });
           Object.assign(view, { comparison: false, scroll: 0, fragmentIndex: Math.min(view.fragmentIndex, Math.max(0, explorerFragments(state.current).length - 1)) });
+        } else if (letter === 't' && state.current.version >= 9) {
+          state = explorerAction(state, { type: 'clock' });
+          view.comparison = false;
+          const format = state.current.widgets.find((w) => w.startsWith('clock'));
+          view.message = format === 'clock' ? '24-hour clock' : format ? '12-hour clock' : 'Clock off';
         } else if (['s', 'l', 'c'].includes(letter)) {
           const target = { s: 'shape', l: 'layout', c: 'colors' }[letter];
           state = explorerAction(state, { type: 'pin', target });

@@ -1,6 +1,7 @@
+import { miniature } from './miniature.js';
 import { Scene, left } from '../scene.js';
 import { random } from '../random.js';
-import { ramp, mix, palette, silhouettes, halftone, emit, stretch, fixed, smooth, clamp, occupied } from './raster.js';
+import { ramp, mix, palette, silhouettes, halftone, emit, stretch, fixed, smooth, clamp, occupied, grid } from './raster.js';
 import { fbm } from './noise.js';
 import { roles, line, clearance, paint, marker } from './stage.js';
 import { compact } from './compact.js';
@@ -49,7 +50,84 @@ function ripples(rng, { cols, rows, text }) {
   } };
 }
 
+// A panorama in eighths of a cell. Two out-of-phase silhouettes alternate
+// which one owns the skyline. Where the skyline reaches the row above, use
+// both inks in the cell below to put the foothills in front of the peaks.
+function landscape({ width, rows, rng, ornament, inks, symmetry, density, fragments, weight, detail }) {
+  const kind = rows > 1 ? rng.pick(['alpine', 'dunes', 'skyline'])
+    : rng.pick(['alpine', 'alpine', 'dunes', 'skyline', 'haze', ...(width > 3 ? ['moonrise'] : [])]);
+  const mirrored = symmetry === 'mirror';
+  const period = Math.max(5, width / Math.min(fragments + 1, 1 + Math.floor(width / rng.int(6, 10))));
+  const shift = rng.next() * period;
+  const steps = 4 + Math.round(detail * 6);
+  const mist = ramp([inks.deep, inks.b, inks.a], steps), sun = ramp([inks.a, inks.light], steps);
+  if (kind === 'haze') {
+    // A low mass of ordered dots grading up into solid eighth blocks.
+    const flip = rng.chance(0.5);
+    const weightAt = (x) => mirrored ? 1 - Math.abs(2 * x / width - 1) : flip ? 1 - x / width : x / width;
+    const cells = halftone(width, 1, (x, y) => 0.18 + 0.68 * weightAt(x) + 0.09 * Math.sin(x + y * (2 + 5 * detail)),
+      (_, x) => mist[Math.round((steps - 1) * weightAt(x + 0.5))]);
+    for (let x = 0; x < width; x++) {
+      const t = weightAt(x + 0.5);
+      if (t >= 0.65 || !cells[0][x]) cells[0][x] = { ch: '▂▃▄▅▆▇█'[Math.round(t * 6)], fg: sun[Math.round(t * (steps - 1))] };
+    }
+    return { kind, cells };
+  }
+  const cells = grid(width, rows);
+  const total = rows * 8;
+  const profile = (x, scale) => {
+    const t = (x / period + shift) / scale;
+    const v = 1 - Math.abs(t - Math.round(t)) * 2;
+    return kind === 'dunes' ? (1 - Math.cos(v * Math.PI)) / 2 : v;
+  };
+  const buildings = [];
+  for (let x = 0; x < width;) {
+    const span = rng.int(1, detail > 0.5 ? 2 : 3);
+    const rise = rng.next();
+    for (let i = 0; i < span; i++) buildings[x++] = rise;
+  }
+  for (let i = 0; i < width; i++) {
+    const x = mirrored ? Math.min(i, width - i - 1) : i;
+    const p = kind === 'skyline' ? buildings[x] : profile(x, 1);
+    const q = profile(x + period / 3, 0.71);
+    const edge = Math.min(1, (1 + Math.min(i, width - i - 1)) / Math.min(4, width / 3));
+    const crest = p * (0.88 + 0.12 * density) + 0.09 * detail * Math.sin(x * 2.3);
+    const far = Math.round(total * (0.2 + edge * (0.65 + 0.15 * weight) * crest));
+    const near = Math.round(total * (0.12 + edge * (0.36 + weight * 0.2) * q));
+    const back = mist[Math.round((steps - 1) * clamp(crest))];
+    const front = sun[Math.round((steps - 1) * q)];
+    for (let y = 0; y < rows; y++) {
+      const a = clamp(far - y * 8, 0, 8), b = clamp(near - y * 8, 0, 8);
+      const lower = ' ▁▂▃▄▅▆▇█';
+      if (a || b) cells[rows - y - 1][i] = a > b && a < 8
+        ? { ch: lower[a], fg: back }
+        : { ch: lower[b || a], fg: b ? front : back, ...(a === 8 && b && b < 8 ? { bg: back } : {}) };
+    }
+  }
+  if (rows === 1) {
+    // Very narrow crops may contain only the flat flank of a hill.
+    const levels = cells[0].map((c) => ' ▁▂▃▄▅▆▇█'.indexOf(c.ch));
+    if (Math.max(...levels) - Math.min(...levels) < 2) {
+      const crest = Math.floor(width / 2);
+      cells[0][crest] = { ch: levels[crest] > 4 ? '▂' : '▇', fg: inks.light };
+    }
+    if (kind === 'moonrise') {
+      const x = levels[0] <= levels.at(-1) ? 0 : width - 1;
+      cells[0][x] = { ch: ornament.pick(['◉', '●', '○']), fg: inks.spark };
+    }
+  } else {
+    const sky = cells[0].flatMap((c, x) => c ? [] : [x]);
+    if (sky.length) {
+      const moon = rng.pick(sky);
+      cells[0][moon] = { ch: ornament.pick(['○', '◉', '●']), fg: inks.spark };
+      for (const x of sky) if (Math.abs(x - moon) > 2 && rng.chance(detail * 0.25)) cells[0][x] = { ch: '·', fg: inks.a };
+    }
+  }
+  return { kind, cells };
+}
+
 export function field(config) {
+  if (config.version >= 9 && config.height <= 3) return miniature(config, landscape);
   // One to three rows: a ridge, a dissolve, or the text on a gradient bed.
   if (config.height <= 3) return compact(config, 'field', { kinds: ['ridge', 'ridge', 'dissolve'], bed: true });
   const seed = config.artSeed ?? config.seed;
@@ -61,10 +139,11 @@ export function field(config) {
   const colors = palette(config.colors, material);
   const text = roles(config, layout);
   const scene = new Scene(height, config.glyphs);
-  const rows = height - 1, inputRow = height - 1;
+  const inputRow = height - 1;
   // The form decides the canvas and text placement, so it is a layout choice.
-  const form = rows >= 4 && layout.chance(0.3) ? 'ripples' : 'horizon';
-  const mode = layout.chance(form === 'horizon' ? 0.45 : 0.2) ? 'inline' : 'inside';
+  const form = inputRow >= 4 && layout.chance(0.3) ? 'ripples' : 'horizon';
+  const mode = layout.chance(form === 'horizon' ? 0.45 : 0.2) ? (config.version >= 9 ? 'below' : 'inline') : 'inside';
+  const rows = mode === 'below' ? inputRow - 1 : inputRow;
   const textWidth = text.reduce((sum, r) => sum + r.width + 2, -2);
   let place, cols;
   if (form === 'horizon') {
@@ -82,7 +161,7 @@ export function field(config) {
     const side = layout.pick(['left', 'left', 'center', 'right']);
     place = side === 'left' ? fixed(0, 0) : side === 'center' ? fixed(500, -Math.floor(cols / 2)) : fixed(1000, 1 - cols);
   }
-  if (mode === 'inline') line(text, inputRow, 1);
+  if (mode !== 'inside') line(text, rows, 1);
   else line(text, form === 'horizon' ? 0 : layout.int(0, rows - 1), layout.pick([1, 2, 3, layout.int(1, Math.max(1, cols - textWidth - 1))]));
   const inside = mode === 'inside' ? text : [];
   const near = clearance(inside, 1);
@@ -122,7 +201,7 @@ export function field(config) {
   }
   for (const role of inside) for (let x = role.x - 1; x <= role.x + role.width; x++) if (cells[role.row]?.[x]) cells[role.row][x] = null;
   emit(scene, cells, place);
-  paint(scene, text, (role) => role.row === inputRow ? left(role.x) : place.at(role.x));
+  paint(scene, text, (role) => role.row === rows ? left(role.x) : place.at(role.x));
   const markerX = mode === 'inline' ? Math.max(...text.map((r) => r.x + r.width), 0) + 2 : layout.pick([0, 0, 1]);
   const cursor = marker(scene, inputRow, markerX, detail);
   return {

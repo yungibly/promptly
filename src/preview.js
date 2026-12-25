@@ -2,11 +2,23 @@ import { spawnSync } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
 import { compile } from './compile.js';
 
-export function preview(design, { width = 100, color = true, command = '', cwd } = {}) {
+// zsh knows the terminal-cell width of live values, including combining marks
+// and wide directories. Append one digit for every column already occupied.
+// Keep digits zero-width to avoid changing the measurement or wrapping it.
+const ruler = Array.from({ length: 96 }, (_, i) => `%${96 - i}(l.%{1%}.)`).join('');
+
+export function previewFrame(design, { width = 100, color = true, command = '', cwd, status = 0 } = {}) {
   if (!Number.isInteger(width) || width < 10 || width > 1000) throw new Error('Width must be an integer from 10 to 1000.');
-  // One renderer: previews exercise the exact exported zsh, including reflow.
-  // The right prompt is expanded by the same export, after a separator.
-  const source = compile(design) + `\nprint -rP -- "$PROMPT"\nprint -rn -- $'\\x1e'\nprint -rnP -- "$RPROMPT"\n`;
+  if (!Number.isInteger(status) || status < 0 || status > 255) throw new Error('Status must be an integer from 0 to 255.');
+  // Render both halves through the export, restoring the simulated status
+  // before each print. The ruler is confined to this preview process.
+  const source = compile(design) + `
+() { return ${status} }
+print -rnP -- "$PROMPT%{\x1e%}${ruler}"
+print -rn -- $'\\x1e'
+() { return ${status} }
+print -rnP -- "$RPROMPT%{\x1e%}${ruler}"
+`;
   const result = spawnSync('zsh', ['-f'], {
     input: `COLUMNS=${width}\n${source}`,
     encoding: 'utf8',
@@ -17,14 +29,12 @@ export function preview(design, { width = 100, color = true, command = '', cwd }
   });
   if (result.error) throw new Error(`Could not run zsh: ${result.error.message}`);
   if (result.status !== 0 || result.stderr) throw new Error(`zsh render failed: ${result.stderr.trim() || result.status}`);
-  const [left, right = ''] = result.stdout.split('\x1e');
-  let rendered = left.replace(/\n$/, '');
-  // Match the native RPROMPT's one-column right margin for a short example input.
-  const cursor = width >= 80 ? design.cursor : width >= 28 ? design.compact.cursor : 2;
-  const visible = [...stripVTControlCharacters(right)].length;
-  const available = width - 1 - cursor - command.length - visible;
-  rendered += command;
-  if (visible && available > 0) rendered += ' '.repeat(available) + right + '\x1b[0m';
-  rendered += '\n';
-  return color ? rendered : stripVTControlCharacters(rendered);
+  const [left, measure, right, rightMeasure] = result.stdout.split('\x1e');
+  const cursor = measure.length;
+  const available = width - 1 - cursor - command.length - rightMeasure.length;
+  let rendered = left + command;
+  if (rightMeasure && available > 0) rendered += ' '.repeat(available) + right + '\x1b[0m';
+  return { text: (color ? rendered : stripVTControlCharacters(rendered)) + '\n', cursor };
 }
+
+export const preview = (design, options) => previewFrame(design, options).text;

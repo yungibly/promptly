@@ -1,3 +1,4 @@
+import { miniature } from './miniature.js';
 import { Scene, left } from '../scene.js';
 import { random } from '../random.js';
 import { materials } from '../ornaments.js';
@@ -30,7 +31,60 @@ function terrain(rng, cols, rows, complexity, fragments) {
   return { source, f: (x, y) => clamp(peaks.reduce((sum, p) => sum + Math.exp(-((x - p.x) ** 2 + (y - p.y) ** 2) / (p.r * p.r)), 0)) };
 }
 
+// Bands of inlaid tiles. Each repeat shares its edge with the next, so the
+// rows register even at the ends of a very short strip.
+function inlay({ width, rows, rng, ornament, inks, material, density, fragments, weight, detail, symmetry }) {
+  const kind = rows === 1 ? rng.pick(['fold', 'lozenge', 'weave', 'prism']) : rng.pick(['lattice', 'links', 'weave']);
+  const cells = grid(width, rows), mirror = symmetry === 'mirror';
+  const steps = 4 + Math.round(detail * 6);
+  const wash = ramp([mix(inks.deep, inks.a, detail * 0.6), inks.a, inks.light], steps);
+  const color = (x) => wash[Math.round((steps - 1) * (1 - Math.abs(x / (width - 1) * 2 - 1)))];
+  const period = clamp(Math.round(width / (fragments + 1) + 1 - 2 * detail), 2, 5);
+  const start = rng.int(0, period - 1);
+  const bead = ornament.pick(['◆', '◇', '◈']);
+  const border = materials[material];
+  const size = clamp(Math.round(width / Math.max(1, Math.round(width / (2.5 + 2 * (1 - detail))))), 2, width);
+  const pitch = rng.int(0, 1);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < width; x++) {
+    const r = mirror && x >= width / 2, i = r ? width - 1 - x : x;
+    const t = (i + start) % period;
+    const flip = (Math.floor((i + start) / period) + y) % 2 === 1;
+    const fg = color(x);
+    if (kind === 'prism') {
+      const upper = (Math.floor(i / 2) + pitch) % 2 === 0;
+      const ch = (upper ? '◢◣' : '◥◤')[(i + Number(r)) % 2];
+      cells[y][x] = { ch, fg: detail > 0.5 && i % 2 === pitch ? inks.spark : fg };
+    } else if (kind === 'fold') {
+      const ch = (flip !== r ? '◣◥' : '◤◢')[(t + pitch) % 2];
+      cells[y][x] = { ch, fg };
+    } else if (kind === 'lozenge') {
+      const accent = t === 0;
+      const ch = accent ? bead : (flip !== r ? '╱' : '╲');
+      cells[y][x] = { ch, fg: accent ? inks.spark : fg };
+    } else if (kind === 'weave') {
+      const swap = (i + y + pitch + Math.floor(i / (period * 2))) % 2;
+      const ch = (swap ? '▞▚' : '▚▞')[+r];
+      cells[y][x] = { ch, fg: flip || (detail > 0.5 && i % 2) ? fg : inks.b, ...(weight > 0.55 ? { bg: inks.shadow } : {}) };
+    } else if (kind === 'lattice') {
+      const ch = (t + y) % 2 === +r ? '╲' : '╱';
+      const shade = flip && weight > 0.3 ? { bg: inks.shadow } : {};
+      cells[y][x] = { ch, fg, ...shade };
+    } else {
+      const at = x % size;
+      const begin = at === 0, end = at === size - 1 || x === width - 1;
+      if (begin && end) continue;
+      const edge = begin || end;
+      const bits = (edge && y > 0 ? N : 0) | (!end && (y === 0 || y === rows - 1) ? E : 0)
+        | (edge && y < rows - 1 ? S : 0) | (!begin && (y === 0 || y === rows - 1) ? W : 0);
+      if (bits) cells[y][x] = { ch: border[bits], fg };
+      else if (density + detail > 0.8 && at === Math.floor(size / 2)) cells[y][x] = { ch: bead, fg: inks.spark };
+    }
+  }
+  return { kind, cells };
+}
+
 export function tiles(config) {
+  if (config.version >= 9 && config.height <= 3) return miniature(config, inlay);
   // One to three rows: continuous runs only. One row is a strictly
   // alternating cap-and-cup chain or a dense 10-PRINT run; two rows add the
   // rounded meander. Nothing fades or cuts through them.
@@ -74,15 +128,16 @@ export function tiles(config) {
   const colors = palette(config.colors, material);
   const text = roles(config, layout);
   const scene = new Scene(height, config.glyphs);
-  const rows = height - 1, inputRow = height - 1;
+  const inputRow = height - 1;
   const kind = rng.pick(['contours', 'contours', 'contours', 'maze']);
   const textWidth = text.reduce((sum, r) => sum + r.width + 2, -2);
   const cols = layout.int(Math.min(79, Math.max(44, textWidth + 18)), 79);
   const side = cols > 70 ? 'left' : layout.pick(['left', 'left', 'center', 'right']);
   const place = side === 'left' ? fixed(0, 0) : side === 'center' ? fixed(500, -Math.floor(cols / 2)) : fixed(1000, 1 - cols);
-  const inside = rows > 1 && layout.chance(0.7);
+  const inside = inputRow > 1 && layout.chance(0.7);
+  const rows = config.version >= 9 && !inside ? inputRow - 1 : inputRow;
   if (inside) line(text, layout.int(0, rows - 1), layout.pick([1, 2, layout.int(1, Math.max(1, cols - textWidth - 1))]));
-  else line(text, inputRow, 1);
+  else line(text, rows, 1);
   const art = inside ? text : [];
   const near = clearance(art, 1);
   // Density field: where tiles may appear. Text keeps a clearing; the region
@@ -130,8 +185,8 @@ export function tiles(config) {
   }
   for (const role of art) for (let x = role.x - 1; x <= role.x + role.width; x++) if (cells[role.row]?.[x]) cells[role.row][x] = null;
   emit(scene, cells, place);
-  paint(scene, text, (role) => role.row === inputRow ? left(role.x) : place.at(role.x));
-  const markerX = inside ? layout.pick([0, 0, 1]) : Math.max(...text.map((r) => r.x + r.width), 0) + 2;
+  paint(scene, text, (role) => role.row === rows ? left(role.x) : place.at(role.x));
+  const markerX = inside || config.version >= 9 ? layout.pick([0, 0, 1]) : Math.max(...text.map((r) => r.x + r.width), 0) + 2;
   const cursor = marker(scene, inputRow, markerX, detail);
   return {
     scene, cursor, rightPrompt: '',

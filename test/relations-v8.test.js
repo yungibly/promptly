@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDesign, mutateDesign, recipe } from '../src/design.js';
+import { createDesign as createCurrentDesign, mutateDesign, recipe } from '../src/design.js';
 import { flatten } from '../src/flatten.js';
 import { preview } from '../src/preview.js';
 
+const createDesign = (options) => createCurrentDesign({ version: 8, ...options });
 const compact = (seed, extra = {}) => createDesign({ seed, engine: seed.length % 2 ? 'surface' : 'prompt', ...extra });
 // Planning geometry. Accepted detail may still occupy an otherwise empty row.
 const geometry = (design) => {

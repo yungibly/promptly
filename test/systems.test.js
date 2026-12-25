@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDesign, recipe, fromRecipe, mutateDesign } from '../src/design.js';
+import { createDesign as createCurrentDesign, recipe, fromRecipe, mutateDesign } from '../src/design.js';
 import { compile } from '../src/compile.js';
 import { flatten } from '../src/flatten.js';
 import { engines } from '../src/engines.js';
 
+const createDesign = (options) => createCurrentDesign({ version: 8, ...options });
 const systems = Object.keys(engines).filter((name) => engines[name].since === 8);
 const value = (a, width) => Math.trunc(a.at * (width - 1) / 1000) + a.offset;
 const cellsOf = (design, width) => flatten(design, width).map((spans) => {

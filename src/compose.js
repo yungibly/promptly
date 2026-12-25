@@ -124,6 +124,28 @@ function annotations(network, scene, config, rng, xAnchor) {
   return placements;
 }
 
+// Keep intersections legible. Accent true graph terminals with a small,
+// consistent family of contact marks, leaving air between the traces.
+function contacts(network, scene, config, xAnchor) {
+  const structure = random(config.artSeed, 'structure:network:contacts');
+  const detail = random(config.ornamentSeed, 'ornament:network:contacts');
+  const tones = config.alphabet === 'geometric' ? ['○', '◇', '◈', '⊙']
+    : config.alphabet === 'granular' ? ['▪', '▌', '▐', '▴'] : alphabets[config.alphabet].atoms;
+  const mark = detail.pick(tones);
+  const accent = detail.pick([2, 3, 4]);
+  const plan = [], placements = [];
+  for (const node of network.nodes.values()) {
+    if (node.neighbors.size !== 1 || node.x === 0 && config.rail) continue;
+    if (plan.length && !structure.chance(0.45 + config.complexity * 0.05)) continue;
+    const slot = { role: 'terminal', x: node.x, y: node.y, width: 1 };
+    plan.push(slot);
+    const glyph = detail.chance(0.8) ? mark : detail.pick(tones);
+    scene.text(node.y, xAnchor(node.x), glyph, accent);
+    placements.push({ ...slot, expression: { op: 'atom', value: glyph }, ink: accent });
+  }
+  return { plan, placements };
+}
+
 function evolvedAnnotations(network, scene, config, xAnchor) {
   const { alphabet, complexity, label, labelRow, cols } = config, limit = config.limit ?? cols;
   const structure = random(config.artSeed ?? config.seed, 'structure:network:annotations');
@@ -211,23 +233,28 @@ export function compose(config) {
   const planningWidth = symmetry === 'mirror' ? (region + 1) / 2 : region;
   const labelRow = rng.pick([0, artHeight - 1]);
   const labelEnd = Math.ceil((config.label.length + 8) / (78 / (cols - 1)));
-  const reservations = [{ x: 1, right: labelEnd, y: labelRow, bottom: labelRow }];
+  const reservations = config.band ? config.band.inline ? [] :
+    [{ x: 0, right: Math.ceil((config.band.width + 1) * (cols - 1) / 78), y: 0, bottom: 0 }]
+    : [{ x: 1, right: labelEnd, y: labelRow, bottom: labelRow }];
   const graph = new Network(planningWidth, artHeight, reservations);
-  const startRow = rng.int(1, Math.max(1, artHeight - 2));
+  const startRow = config.band?.inline ? 0 : rng.int(1, Math.max(1, artHeight - 2));
   // Version 8: command entry meets the graph only sometimes, and the first
   // route need not span the lattice. The rail moves the live band, so it is
   // a layout choice (interaction seed); a railed route starts at the edge.
-  const rail = !latest || random(config.interactionSeed ?? config.seed, 'structure:network:input').chance(0.3);
+  const rail = !latest || !config.band?.inline && random(config.interactionSeed ?? config.seed, 'structure:network:input').chance(0.3);
   const extent = latest ? random(config.artSeed ?? config.seed, 'structure:network:extent') : null;
   const first = !rail && extent.chance(0.35) ? extent.int(2, Math.floor(planningWidth / 3)) : 0;
   const last = extent && symmetry !== 'mirror' && extent.chance(0.35) ? extent.int(Math.ceil(planningWidth * 2 / 3), planningWidth - 2) : planningWidth - 1;
   const spine = [p(first, startRow)];
   let x = first, y = startRow;
   while (x < last) {
-    x = Math.min(last, x + rng.int(5, 12));
+    // At prompt scale a straight spine with a lone speck above it spends
+    // most of its line budget on blank space. Take one step across the depth.
+    const bend = config.band && artHeight <= 4 && x === first;
+    x = Math.min(bend ? last - 2 : last, x + rng.int(5, 12));
     spine.push(p(x, y));
     if (x < last) {
-      y = rng.int(1, Math.max(1, artHeight - 2));
+      y = bend ? artHeight - 1 : rng.int(1, Math.max(1, artHeight - 2));
       spine.push(p(x, y));
     }
   }
@@ -264,18 +291,21 @@ export function compose(config) {
     scene.wire({ row: height - 1, x: xAnchor(0) }, { row: height - 1, x: left(3) }, 1, materials[material]);
   }
   const inputX = rail ? 4 : 0;
-  const annotationResult = annotations(network, scene, { ...config, cols, limit: region, labelRow }, ornament, xAnchor);
+  const annotationResult = config.band ? contacts(network, scene, { ...config, rail }, xAnchor)
+    : annotations(network, scene, { ...config, cols, limit: region, labelRow }, ornament, xAnchor);
   const placements = config.evolved ? annotationResult.placements : annotationResult;
-  const inputExpression = expression(ornament, alphabet, 3, 2);
-  const input = renderExpression(inputExpression);
-  scene.text(height - 1, left(inputX), input, 4);
-  const rightExpression = expression(ornament, alphabet, 9);
-  // A right-aligned ornament on every input row read as a preset; version 8
-  // keeps it as an occasional accent.
-  const rightPrompt = !latest || random(config.artSeed ?? config.seed, 'structure:network:right').chance(0.1) ? renderExpression(rightExpression) : '';
+  let cursor = 2, inputExpression = null, rightExpression = null, rightPrompt = '';
+  if (!config.band) {
+    inputExpression = expression(ornament, alphabet, 3, 2);
+    const input = renderExpression(inputExpression);
+    scene.text(height - 1, left(inputX), input, 4);
+    cursor = input.length + inputX + 1;
+    rightExpression = expression(ornament, alphabet, 9);
+    if (!latest || random(config.artSeed ?? config.seed, 'structure:network:right').chance(0.1)) rightPrompt = renderExpression(rightExpression);
+  }
   const componentCount = network.components();
   return {
-    scene, cursor: input.length + inputX + 1, rightPrompt,
+    scene, cursor, rightPrompt,
     program: {
       engine: 'graph-rewrite/1', lattice: { columns: cols, planningColumns: planningWidth, rows: artHeight },
       reservations, ...(latest ? { extent: { first, last }, region: { columns: region, cells: Math.round((region - 1) * 78 / (cols - 1)) + 1 }, inputLink: { kind: rail ? 'rail' : 'none', offset: inputX } } : {}),

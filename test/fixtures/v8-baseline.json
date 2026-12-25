@@ -1,0 +1,317 @@
+[
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/surface/unicode",
+      "engine": "surface",
+      "glyphs": "unicode",
+      "height": 1
+    },
+    "source": "a1940be220013e402dac1f74426fc2014b999e467893cc022bac1a98b0a3ade6",
+    "composition": "e6f162cb4bba0740e815e60daae8704c47585bb877a1aabc2c358d6d311853bd"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/surface/ascii",
+      "engine": "surface",
+      "glyphs": "ascii",
+      "height": 3,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "4102896970c0bb1c0d6fe3ae61094471960ac3bfcdd6e9bdaf98bd733bde43ec",
+    "composition": "99436f2802046329d191813f5eb6e0ca3feef58cc6f074020e1dded3b86e620f"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/surface/powerline",
+      "engine": "surface",
+      "glyphs": "powerline",
+      "height": 3
+    },
+    "source": "f6c557d7c55f2822c07c2e0b7bf44a031014b86bde1f6463a17d42009f3bd928",
+    "composition": "5f794e04b92d32784d4ba0b4fbeb129f1717705a3d01f48f71e882771a7d113b"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/prompt/unicode",
+      "engine": "prompt",
+      "glyphs": "unicode",
+      "height": 1
+    },
+    "source": "6f18583208aeb7792a69af3ae9e31315af47ed860328ebaf9830a7df1b173151",
+    "composition": "a0698b1c7771b590d1cf9f24dc805343b7d0dc471c17e132a1f4c6637ff8ed8f"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/prompt/ascii",
+      "engine": "prompt",
+      "glyphs": "ascii",
+      "height": 3,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "144ffee775d2add22cf17b5af962378c2f6a0f0eeca1d0c1437ff44ec3db8d6e",
+    "composition": "69ce16c729fcb0351dee18da03cec69ceb3ca9b465f2c980b10da6887d141746"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/prompt/powerline",
+      "engine": "prompt",
+      "glyphs": "powerline",
+      "height": 3
+    },
+    "source": "0d64a319fa621fa339049f08f155e63ac7af392dd3d3f4260ac7284e103a1923",
+    "composition": "be4785a17ba23064f0209c6b6a7221bc89e684b367a673ab7791983dc3ad2e4d"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/assembly/unicode",
+      "engine": "assembly",
+      "glyphs": "unicode",
+      "height": 2
+    },
+    "source": "ad71314d6bdc5d4989c1a34a50401d1a97bc51b3196d7775b5f6cd856df5ac0d",
+    "composition": "1d28d2993d3b5c0c36c9eae1b2d2e8659433adbf1e31997e784482ec42e24f5e"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/assembly/ascii",
+      "engine": "assembly",
+      "glyphs": "ascii",
+      "height": 12,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "c4ab0b953895d509338085b6b99594212be16ee7d46a4896474290de32d650e3",
+    "composition": "ed4e087c694880ca39be2685c02e6b92c936611c6550908d83e3a39181ec8cc5"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/assembly/powerline",
+      "engine": "assembly",
+      "glyphs": "powerline",
+      "height": 3
+    },
+    "source": "76ea1fcbe72a6ec94aa54a9d6b9e3c2b249dce872d4ba3298c2a9587cecbecea",
+    "composition": "bad0324e6d00c7c63913369316e2891cecad378bf3bd050b2078d98a293ed2c7"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/network/unicode",
+      "engine": "network",
+      "glyphs": "unicode",
+      "height": 4
+    },
+    "source": "669f044e979987e6cf13fbf4ef83458a80aa71bc02dcde634769398c31219708",
+    "composition": "2756dc64be7bbbd9807b05c1c14c866cfe1e6f7b4a1c24c87e1969aa3e32c755"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/network/ascii",
+      "engine": "network",
+      "glyphs": "ascii",
+      "height": 12,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "6578bbd11b886db0f5c8370d7d72d446182d1e20683a4e61327473cea2380296",
+    "composition": "633576dac2261d0204f60ced2daccb2fcd28a8a69633864fa89ac9dd8279f9f6"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/network/powerline",
+      "engine": "network",
+      "glyphs": "powerline",
+      "height": 4
+    },
+    "source": "58d7245984390a358f664edb4056bf3dd8a3b0716c510656f678dd76dd9a3a35",
+    "composition": "8bc831e510919408e55cc57a6dbde9699f8565b2b1a92abb06f228fd05a02f4e"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/field/unicode",
+      "engine": "field",
+      "glyphs": "unicode",
+      "height": 1
+    },
+    "source": "8cf78990c48275e41517e285c7a75fb6fc4e5a5ec7c42bb35299a40035492a0f",
+    "composition": "ce2f05021b7c832d0995f11816862266424245816d7a88244c1a4fb68c6c01dd"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/field/ascii",
+      "engine": "field",
+      "glyphs": "ascii",
+      "height": 8,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "f2591a13b73971ba6bfcde57228ca4717c6e283bf9e8600004fa81520ba11d26",
+    "composition": "c5c2069cd7b5a849628b8dbfd3792176cb39c88aedfff0b3df2c33e55d1cb8f8"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/field/powerline",
+      "engine": "field",
+      "glyphs": "powerline",
+      "height": 3
+    },
+    "source": "135133d7f5eaba69a2f21690e3fe08caea9f6f82f7c7ddc34af1d83e2f4f1851",
+    "composition": "4f8c4b8cb6dbb1800ae1f40c019ba61518d80f43f036e394003f6f6f9c1d69c6"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/tiles/unicode",
+      "engine": "tiles",
+      "glyphs": "unicode",
+      "height": 1
+    },
+    "source": "4207316f6072f08b2269d6f77c4a7c1fbe7e62a4c55a7789bfc28c883a1f8e0a",
+    "composition": "d90712459dc1595fa1e860e867e6be9c8622cf488e3818f807e971fa26c08dfd"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/tiles/ascii",
+      "engine": "tiles",
+      "glyphs": "ascii",
+      "height": 8,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "645484d4ca73dee560d49d2bd0dc67e9a16521eb2b885f81e5b938ea6000a926",
+    "composition": "e7e13ed4af495a16560e0850f1cddacc6d38b45599205e760701615ee2873b8b"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/tiles/powerline",
+      "engine": "tiles",
+      "glyphs": "powerline",
+      "height": 3
+    },
+    "source": "2eb54a3bdafd8c5604d96ce5e442eeedb43353a16f0c329feafda3c81daa8241",
+    "composition": "50fb7bd04aa017eb4bab72c90639c5af4f5bdb18eaf8f114e32d5c4478092138"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/automaton/unicode",
+      "engine": "automaton",
+      "glyphs": "unicode",
+      "height": 1
+    },
+    "source": "4f9b6ed9a7ff07c8254f68ea2a2d6af0e767c3d408e28536d50d3ff1166d6641",
+    "composition": "b69436fd6ab274e57244648895cdb26b9e84425b6ea569f45a7f2a978e916268"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/automaton/ascii",
+      "engine": "automaton",
+      "glyphs": "ascii",
+      "height": 8,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "c771f9ee6c8b3ab8d43dfb942449ec15b1b0d8fe06a2d7fac3b9b5fe85d79f8a",
+    "composition": "85e054c5cb6a68afcbba9658d7f77cdce6e173f81eeff85fd979f8359e1526db"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/automaton/powerline",
+      "engine": "automaton",
+      "glyphs": "powerline",
+      "height": 3
+    },
+    "source": "5fc9bb415f5eeb7bea463619747c8bb1a0760ed28600ea7f5c3c9d048fdd7d40",
+    "composition": "1caea5dfd8ce06484612d1f8eaac162c7f3f3ba2d0026448adfa2773370ffc50"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/growth/unicode",
+      "engine": "growth",
+      "glyphs": "unicode",
+      "height": 1
+    },
+    "source": "cc61576b5c7d80def24339e09253b20dd9c1151e2021de16152fb43ef7544a67",
+    "composition": "44ca492f00da95e7bc2b5636ac9cc75900018fe5482a9f0719fffd4e91da1cc6"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/growth/ascii",
+      "engine": "growth",
+      "glyphs": "ascii",
+      "height": 8,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "573d779b6b975bff88361586df21b7e6600aedaadb8cbaccaf8024d11cbc2c16",
+    "composition": "e1752c80c14787754e45d5f49687fbe7fb2140f2e5f5663990200d99a797dd26"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/growth/powerline",
+      "engine": "growth",
+      "glyphs": "powerline",
+      "height": 3
+    },
+    "source": "eb3cb91f5144f56e2d3274fbcb17e0556b728f7f1f9de3e205a0425961e75fa2",
+    "composition": "c808222d56ddd496825544ef044c99be6fe40440f38143531227504f0a564b6b"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/plot/unicode",
+      "engine": "plot",
+      "glyphs": "unicode",
+      "height": 1
+    },
+    "source": "2f2ecbc6193de043d157f5d06049e216184926fc6897fc94b31b14649a3b1f23",
+    "composition": "5b2b796e119cabb0bbb8fb85504b899118a56fee3fb8e72b148e3f7b14d9c414"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/plot/ascii",
+      "engine": "plot",
+      "glyphs": "ascii",
+      "height": 8,
+      "label": "archive",
+      "palette": "paper"
+    },
+    "source": "118868a97ac401c4ff1836608de86ad2ff681ff57be605ce969dd0c6a59f612e",
+    "composition": "54e6444c4f4ae58c38b0ab1bb95fcf532dc844dbb36f785e878dd86c9438212a"
+  },
+  {
+    "options": {
+      "version": 8,
+      "seed": "archive/plot/powerline",
+      "engine": "plot",
+      "glyphs": "powerline",
+      "height": 3
+    },
+    "source": "ff5f2a79a52e34a1803d863136c6ca90d4b8f41a6ca961175da3ee3a6bda51f7",
+    "composition": "96111b63efdf6f77c601c5b65e9a30de9bc649eec38c13d0a2cb4d51424761d5"
+  }
+]

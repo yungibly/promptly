@@ -107,6 +107,6 @@ test('galleries select deterministic geometric variety independently of palette 
   assert.equal(new Set(seeds).size, 6);
   assert.deepEqual(gallery(options, 6).map((d) => d.seed), seeds);
   assert.deepEqual(gallery({ ...options, palette: 'ember', glyphs: 'ascii' }, 6).map((d) => d.seed), seeds);
-  assert.ok(new Set(designs.map((d) => d.scene.rows)).size >= 2);
+  assert.ok(designs.every((d) => d.scene.rows === 1));
   assert.ok(new Set(designs.map((d) => JSON.stringify(signature(d)))).size === designs.length);
 });

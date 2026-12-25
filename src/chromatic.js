@@ -50,6 +50,17 @@ function mappedColor(lightness, chroma, angle) {
 // Useful to other generation-time material operators; never emitted to zsh.
 export const oklchToHex = (lightness, chroma, angle) => mappedColor(lightness, chroma, angle).hex;
 
+const linear = (n) => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+export function oklch(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => linear(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return { l: 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, c: Math.hypot(A, B), h: (Math.atan2(B, A) * 180 / Math.PI + 360) % 360 };
+}
+
 function luminance(hex) {
   if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) throw new Error('Expected a six-digit sRGB color.');
   const channels = [1, 3, 5].map((offset) => {
@@ -64,14 +75,14 @@ export function contrastRatio(a, b) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-function readableColor(lightness, chroma, angle, backgrounds, minimum) {
+function readableColor(lightness, chroma, angle, backgrounds, minimum, light = false) {
   let color = mappedColor(lightness, chroma, angle);
   // Test the quantized sRGB result, not an approximate OKLCH lightness. Only
   // lightness moves for readability; chroma reduction remains the gamut mapper's
   // responsibility. Bounded CLI work, independent of text/geometry generation.
   while (backgrounds.some((background) => contrastRatio(color.hex, background) < minimum)) {
-    if (color.lightness >= 1) throw new Error('No readable foreground exists for the specified backgrounds.');
-    color = mappedColor(Math.min(1, color.lightness + 0.002), chroma, angle);
+    if (light ? color.lightness <= 0 : color.lightness >= 1) throw new Error('No readable foreground exists for the specified backgrounds.');
+    color = mappedColor(clamp(color.lightness + (light ? -0.002 : 0.002), 0, 1), chroma, angle);
   }
   return color;
 }
@@ -109,4 +120,57 @@ export function generateColors(colorSeed) {
       referenceBackground: DARK_REFERENCE, surfaceIndex: 6, roles,
     },
   };
+}
+
+// v9 gives each accent a job. Two related hues carry long gradients, a
+// smaller, brighter third accent marks command entry. Vary their separation
+// and temperature continuously, including muted and complementary palettes.
+export const LIGHT_REFERENCE = '#f7f6f2';
+
+export function promptColors(seed, background) {
+  const light = background === 'light';
+  const harmonics = random(seed, 'color:harmony');
+  const tones = random(seed, 'color:tones');
+  const baseHue = hue(harmonics.next() * 360);
+  const direction = harmonics.chance(0.5) ? 1 : -1;
+  const spread = direction * (12 + harmonics.next() ** 1.6 * 74);
+  const counter = harmonics.chance(0.32) ? direction * (145 + harmonics.next() * 50) : -spread * (0.3 + harmonics.next());
+  const chroma = 0.045 + tones.next() ** 0.8 * 0.12;
+  const referenceBackground = light ? LIGHT_REFERENCE : DARK_REFERENCE;
+  const surface = mappedColor(light ? 0.925 : 0.305, 0.014 + chroma * 0.12, baseHue);
+  const backgrounds = [referenceBackground, surface.hex];
+  const ink = (role, l, c, h, ratio) => ({ role, ...readableColor(l, c, h, backgrounds, ratio, light) });
+  const roles = [
+    ink('quiet', light ? 0.64 : 0.56, chroma * 0.32, baseHue, 2.5),
+    ink('line', light ? 0.545 : 0.68, chroma * 0.55, baseHue + spread / 2, 3.5),
+    ink('accent1', light ? 0.47 : 0.79, chroma, baseHue, 4.5),
+    ink('accent2', light ? 0.405 : 0.72, chroma * 1.06, baseHue + spread, 4.5),
+    ink('accent3', light ? 0.49 : 0.84, chroma * 1.1, baseHue + counter, 4.5),
+    ink('text', light ? 0.28 : 0.945, 0.018, baseHue, 8),
+    { role: 'surface', ...surface },
+  ];
+  return {
+    colors: roles.map(({ hex }) => hex),
+    colorProgram: {
+      generator: 'chromatic-relationships/2', space: 'oklch', baseHue, hueSpread: round(spread),
+      counter: round(counter), chroma: round(chroma), referenceBackground, surfaceIndex: 6, roles,
+    },
+  };
+}
+
+// Bookmarks are authored for dark terminals. In light mode keep their hue
+// and relative saturation, remapping value for ink on a pale ground.
+export function bookmarkColors(colors, background) {
+  const light = background === 'light';
+  const { h } = oklch(colors[2]);
+  const surface = mappedColor(light ? 0.925 : 0.285, 0.024, h).hex;
+  const references = [light ? LIGHT_REFERENCE : DARK_REFERENCE, surface];
+  const minimum = [2.4, 3, 4.5, 4.5, 4.5, 7];
+  const inks = colors.map((hex, i) => {
+    if (!light && (i < 2 || references.every((bg) => contrastRatio(hex, bg) >= minimum[i]))) return hex;
+    const { l, c, h } = oklch(hex);
+    const level = light ? clamp(1.18 - l, 0.3, 0.7) : l;
+    return readableColor(level, c, h, references, minimum[i], light).hex;
+  });
+  return [...inks, surface];
 }

@@ -51,7 +51,11 @@ export function testExplorer({ tui, state, check, eventually, snapshot, output }
   submit('promptly_off; clear'); shell();
   const packaged = existsSync('dist/promptly');
   submit(`${packaged ? './dist/promptly' : 'node bin/promptly.js'} explore --seed export-stdout > ${quoteZsh(file('stdout.zsh'))}`);
-  waitText('seed export-stdout |'); key('Space');
+  waitText('seed export-stdout |');
+  key('t'); waitText('24-hour clock');
+  waitText('after exit 1');
+  snapshot('explorer-inline');
+  key('Space');
   eventually(() => !state().text.includes('seed export-stdout |'), 'packaged explorer reroll did not finish');
   key('e'); shell();
   const stdout = readFileSync(file('stdout.zsh'), 'utf8');

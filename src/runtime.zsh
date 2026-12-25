@@ -33,5 +33,5 @@ promptly_off() {
 setopt promptpercent promptsubst multibyte
 unsetopt promptbang
 PROMPT=@@PROMPT@@
-RPROMPT='${_promptly_rights[$(( ${COLUMNS:-80} >= 80 ? 2 : 1 ))]}'
+RPROMPT='${_promptly_rights[$(( ${COLUMNS:-80} >= @@RIGHT_MIN@@ ? 2 : 1 ))]}'
 PS2=@@PS2@@
