@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, unlinkS
 import { basename, dirname, resolve, sep } from 'node:path';
 import { editWidgets, widgetFrame } from './widget-editor.js';
 import { randomUUID } from 'node:crypto';
-import { compile } from './compile.js';
+import { compileFor } from './shell.js';
 import { preview, previewBatch } from './preview.js';
 import { fromRecipe } from './design.js';
 import { appearance, createExplorerState, explorerAction, explorerChoices, explorerFragments, explorerPreset } from './exploration.js';
@@ -38,7 +38,15 @@ function focusFragment(design, id) {
 
 function fragmentBounds(design, fragment, width) {
   if (!fragment) return '';
-  if (planAt(widthPlan(design), width - 1)?.composition !== design) return 'compact view';
+  const plan = planAt(widthPlan(design), width - 1);
+  if (plan?.composition !== design) return 'compact view';
+  if (plan.extended && process.cwd() !== homedir()) {
+    // Avoid claiming coordinates when the shell may be using the compact
+    // art. Native cell counts own the decision for non-ASCII names.
+    const folder = basename(process.cwd());
+    if (/[^\x20-\x7e]/.test(folder)) return 'adaptive layout';
+    if (folder.length > plan.path) return 'compact view';
+  }
   const pieces = design.program?.derivation?.pieces?.filter((piece) => piece.fragmentId === fragment.id) ?? [];
   const bounds = pieces.map(({ rect }) => {
     const identity = design.program.identity;
@@ -79,7 +87,7 @@ function saveFavorites(file, favorites) {
 }
 
 // Use the selected paper after resets, even when the host terminal has the
-// opposite background. zsh supplies all the artwork and its individual inks.
+// opposite background. The shell supplies the artwork and its individual inks.
 function studio(design, width, color) {
   const light = design.background === 'light';
   const fg = light ? '34;46;62' : '228;235;244';
@@ -98,8 +106,11 @@ function studio(design, width, color) {
     const gap = Math.max(1, Math.min(3, Math.floor((width - cells) / (items.length - 1))));
     return '  ' + items.map(([name, action]) => key(name) + ' ' + action).join(' '.repeat(gap));
   }
-  const picture = (row) => '  ' + (color ? row.replaceAll('\x1b[0m', reset)
-    .replaceAll('\x1b[49m', paper).replaceAll('\x1b[39m', ink) : row);
+  // A reset can share one escape with new colors. Restore the studio
+  // background first, then apply the remaining controls in order.
+  const picture = (row) => '  ' + (color ? row.replace(/\x1b\[(0|39|49)?(?:;([0-9;]+))?m/g,
+    (_, code, tail) => (code === '49' ? paper : code === '39' ? ink : reset) +
+      (tail ? `\x1b[${tail}m` : '')) : row);
   const page = (lines) => color ? reset + lines.join(reset + '\x1b[K\r\n') + reset + '\x1b[J\x1b[0m' : lines.join('\r\n');
   function title(heading, colors = design.colors) {
     const brand = color ? `\x1b[1;38;2;${bg};48;2;${accent}m PROMPTLY ${reset}` : ' PROMPTLY ';
@@ -218,8 +229,8 @@ function destination(out, width) {
   return 'Save to ' + (path.length <= room ? path : '...' + path.slice(3 - room));
 }
 
-/** Compose UI around the native exported-zsh preview, without drawing the art. */
-export function explorerFrame(state, view = {}, { columns = 100, rows = 24, color = true, render = preview, favoritesFile, out } = {}) {
+/** Compose UI around the native shell preview, without drawing the art. */
+export function explorerFrame(state, view = {}, { columns = 100, rows = 24, color = true, render = preview, favoritesFile, out, shell = 'zsh' } = {}) {
   columns = Math.max(1, Math.min(1000, Math.trunc(columns || 100)));
   rows = Math.max(1, Math.trunc(rows || 24));
   if (columns < 50 || rows < 14) {
@@ -233,7 +244,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   const width = columns - 4;
   const ui = studio(displayed, width, color);
   if (view.help) return helpFrame(view, rows, ui, state.current.version);
-  if (view.widgetDraft) return widgetFrame(view.widgetDraft, rows, width, ui);
+  if (view.widgetDraft) return widgetFrame(view.widgetDraft, rows, width, ui, shell);
   if (view.appearance) return appearanceFrame(view.appearance, ui, width, rows, color, render);
   if (view.choices) return choicesFrame(view, ui, width, rows, color, render);
   const { line, title, divider, bindings, quiet, accent, picture, page } = ui;
@@ -274,19 +285,22 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   if (state.current.version >= 10) primary.splice(-3, 0, ['i', columns >= 62 && columns < 66 ? 'edit' : 'widgets']);
   footer.push(bindings(primary), line(destination(out, width), quiet));
   const target = focused && color ? focusFragment(displayed, fragment.id) : displayed;
-  const sample = (settings = {}) => render(target, { width, color, ...settings }).replace(/\n$/, '').split('\n');
-  const art = sample();
   const visibleRows = Math.max(1, rows - 2 - header.length - footer.length);
+  const compare = displayed.version >= 9 && displayed.scene.rows === 1 && visibleRows >= 5;
+  const home = compare && existsSync(homedir()) ? homedir() : undefined;
+  const samples = [{ width, color }];
+  if (compare && visibleRows >= 8) samples.push({ width: 40, color, command: 'pwd' });
+  if (compare) samples.push({ width, color, status: 1, cwd: home, command: 'ls -la' });
+  const frames = render.frames?.(target, samples) ?? samples.map((opts) => render(target, { ...opts, shell }));
+  const art = frames[0].replace(/\n$/, '').split('\n');
   const scroll = Math.max(0, Math.min(view.scroll ?? 0, art.length - visibleRows));
   const stage = art.slice(scroll, scroll + visibleRows).map(picture);
-  if (displayed.version >= 9 && displayed.scene.rows === 1 && visibleRows >= 5) {
-    stage.unshift(line('Working directory', quiet));
-    const cwd = homedir();
-    const home = existsSync(cwd);
+  if (compare) {
+    stage.unshift(line(shell === 'bash' ? 'Working directory   /   Bash' : 'Working directory', quiet));
     stage.push('', line(`${home ? 'Home' : 'Current path'}   /   after exit 1`, quiet),
-      picture(sample({ status: 1, cwd: home ? cwd : undefined, command: 'ls -la' })[0]));
+      picture(frames.at(-1).split('\n')[0]));
     if (visibleRows >= 8) {
-      stage.push('', line('Split pane   /   40 columns', quiet), picture(sample({ width: 40, command: 'pwd' })[0]));
+      stage.push('', line('Split pane   /   40 columns', quiet), picture(frames[1].split('\n')[0]));
     }
   }
   const spare = Math.max(0, visibleRows - stage.length);
@@ -315,7 +329,7 @@ function changeMessage(state, type) {
 }
 
 /** Run the optional UI. Only the returned export belongs on stdout. */
-export async function runExplorer({ design, options = {}, favoritesFile, out, force = false, color = true,
+export async function runExplorer({ design, shell = 'zsh', options = {}, favoritesFile, out, force = false, color = true,
   input = process.stdin, screen = process.stderr, signals = process, render = preview } = {}) {
   if (!input.isTTY || !screen.isTTY || typeof input.setRawMode !== 'function') {
     throw new Error('Explore needs an interactive terminal on stdin and stderr. Use promptly export for scripts.');
@@ -338,16 +352,20 @@ export async function runExplorer({ design, options = {}, favoritesFile, out, fo
   };
   const renderCached = (candidate, settings) => {
     const sizes = cacheFor(candidate), key = JSON.stringify(settings);
-    if (!sizes.has(key)) sizes.set(key, render(candidate, settings));
+    if (!sizes.has(key)) sizes.set(key, render(candidate, { ...settings, shell }));
     return sizes.get(key);
   };
-  if (render === preview) renderCached.batch = (designs, settings) => {
-    const key = JSON.stringify(settings), caches = designs.map(cacheFor);
-    const missing = designs.flatMap((_, i) => caches[i].has(key) ? [] : [i]);
-    const frames = previewBatch(missing.map((i) => ({ ...settings, design: designs[i] })));
-    for (const [j, i] of missing.entries()) caches[i].set(key, frames[j].text);
-    return caches.map((cache) => cache.get(key));
+  const renderMany = (designs, settings) => {
+    const keys = settings.map((opts) => JSON.stringify(opts)), caches = designs.map(cacheFor);
+    const missing = designs.flatMap((_, i) => caches[i].has(keys[i]) ? [] : [i]);
+    const frames = previewBatch(missing.map((i) => ({ ...settings[i], design: designs[i] })), { shell });
+    for (const [j, i] of missing.entries()) caches[i].set(keys[i], frames[j].text);
+    return caches.map((cache, i) => cache.get(keys[i]));
   };
+  if (render === preview) {
+    renderCached.batch = (designs, opts) => renderMany(designs, designs.map(() => opts));
+    renderCached.frames = (design, settings) => renderMany(settings.map(() => design), settings);
+  }
   let frame;
   let done = false, entered = false;
   const wasRaw = !!input.isRaw, wasFlowing = input.readableFlowing === true;
@@ -376,7 +394,14 @@ export async function runExplorer({ design, options = {}, favoritesFile, out, fo
     };
     const redraw = () => {
       if (done) return;
-      frame = explorerFrame(state, view, { columns: screen.columns, rows: screen.rows, color, render: renderCached, favoritesFile, out });
+      if (shell === 'bash' && view.comparison) {
+        const saved = state.favorites[view.favoriteIndex];
+        if (saved.version < 9 || saved.height !== 1) {
+          view.comparison = false;
+          view.message = 'This favorite needs zsh. Press ] to browse the next one.';
+        }
+      }
+      frame = explorerFrame(state, view, { columns: screen.columns, rows: screen.rows, color, render: renderCached, favoritesFile, out, shell });
       // Clear each old row as well as the tail: a shorter seed, fragment or art
       // line must not leave pixels from the previous frame behind.
       screen.write(`\x1b[H\x1b[2J${frame.text}`);
@@ -530,7 +555,7 @@ export async function runExplorer({ design, options = {}, favoritesFile, out, fo
           const amount = Math.max(1, (frame?.visibleRows ?? 1) - 1);
           view.scroll = Math.max(0, Math.min(Math.max(0, (frame?.previewRows ?? 1) - (frame?.visibleRows ?? 1)), view.scroll + (key.name === 'pagedown' ? amount : -amount)));
         } else if (letter === 'e') {
-          const source = compile(state.current);
+          const source = compileFor(state.current, shell);
           if (out) {
             const destination = resolve(out);
             mkdirSync(dirname(destination), { recursive: true });

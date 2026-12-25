@@ -8,6 +8,7 @@ import { resolve, join } from 'node:path';
 import { engineNames } from '../src/engines.js';
 import { createDesign, recipe } from '../src/design.js';
 import { compile } from '../src/compile.js';
+import { compileBash } from '../src/bash.js';
 import { createExplorerState, explorerAction, explorerFragments } from '../src/exploration.js';
 import packageInfo from '../package.json' with { type: 'json' };
 
@@ -78,6 +79,15 @@ try {
   assert.equal(run(['--from', 'studio.zsh'], isolated).stdout, dev.stdout);
   assert.match(run(['doctor']).stdout, /Native preview, failure feedback and undo passed/);
   checks += 3;
+  const bash = run(['--from', 'studio.zsh', '--shell', 'bash', '--stash'], isolated);
+  assert.equal(bash.stdout, compileBash(createDesign({ seed: 'studio', user: false, pathDepth: 1,
+    widgets: ['status', 'git', 'duration', 'venv', 'jobs', 'stash'] })));
+  writeFileSync(join(directory, 'studio.bash'), bash.stdout);
+  assert.equal(run(['--from', 'studio.bash'], isolated).stdout, bash.stdout);
+  assert.match(run(['doctor', '--shell', 'bash']).stdout, /Native preview, failure feedback and undo passed/);
+  const compact = JSON.parse(run(['fit', '--from', 'studio.bash', '--status', '42', '--json']).stdout);
+  assert.ok(compact.every((row) => row.right === 0 && row.input >= 10 && row.text.includes('! ')));
+  checks += 4;
   const options = ['--seed', 'station', '--engine', 'transit', '--widgets', 'workbench', '--clock'];
   const frames = JSON.parse(run(['fit', ...options, '--status', '42', '--json']).stdout);
   assert.deepEqual(frames.map((frame) => frame.columns), [40, 60, 80, 120]);

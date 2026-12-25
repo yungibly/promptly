@@ -12,18 +12,23 @@ streams stay independent from ornament and palette choices.
 
 ### Fit and redraw cost
 
-The CLI budgets for a username, a path ending and editable input. The
+The CLI budgets for a username, the current folder and editable input. The
 `squeeze` pass in `reflow.js` shortens live reservations before replacing
 the design with a compact mark. The narrow fallback preserves field order
-and emphasis. The last column belongs to zsh. `compile.js` jumps to the
-end of each fixed width interval and emits one balanced array selector.
+and emphasis. The last column belongs to zsh. `compile.js` emits a lookup
+table for fixed scenes. A column count selects frames for the requested
+path, just the last folder and a more compact design for long names.
+Native zsh cell counts choose the frame. The compiler groups adjacent
+color changes into RGB sequences inside zero-width regions.
 Only dynamic, width-relative overlays require enumerating intermediate
 widths. The earlier selectors remain in exports of recipe versions 6–10.
 
-`previewBatch` renders comparisons in one `zsh -f`, switching exports via
-`promptly_off`. It measures rendered cells with native prompt conditions.
+`previewBatch` renders comparisons in one isolated shell, switching exports via
+`promptly_off`. Zsh measures rendered cells with native prompt conditions.
+Bash reports the cursor position calculated by its export.
 One design can be expanded at multiple values of `COLUMNS` without sourcing
-it again. `fit` subtracts these measurements from the usable terminal width,
+it again. The picker also visits home and refreshes the context in this
+shell. `fit` subtracts these measurements from the usable terminal width,
 leaving one separating cell when the right side is visible. The picker also
 caches the results per design and viewport. Appearance choices hold the
 exact revisions to adopt on Enter, so previewing does not add history.
@@ -34,6 +39,18 @@ times five batches of the installed hooks and native prompt expansion.
 checkout with a Node version file, and a subdirectory 32 levels deep. It
 reports the median of three alternating runs per case. Timing is diagnostic
 and depends on the local filesystem, CPU load and shell build.
+For real interactive timings, [the Starship comparison](benchmark-method.md)
+uses pseudoterminals and checks every prompt before recording results.
+
+### Bash 5.1 and later
+
+`bash.js` uses the same scene spans and width plans as the zsh compiler.
+`runtime.bash` updates the layout on changes to the terminal width or
+identity. A `PROMPT_COMMAND` entry captures status and pipeline results.
+The optional timer uses `PS0`. Inline widgets compete for space in
+priority order, then print in recipe order. Readline owns editing.
+The Bash preview expands the actual `PS1` and reports the same cursor
+budget as the export. See [Bash support](bash.md).
 
 ### Optional context
 
@@ -44,6 +61,10 @@ stop at the repository boundary or after 64 parents. A change of directory
 invalidates discovery, as do local checkout creation and loss of the cached
 checkout. Intermediate markers are rechecked every five seconds on demand.
 Worktree pointers, HEAD and operation files are read on each redraw.
+`stash` follows the common Git directory for linked worktrees. It counts
+short reflogs, reads at most 4 KiB and falls back to a presence indicator
+at the limit or when only a loose stash ref is available. Reftable and
+packed-only refs with no reflog are outside this check.
 Metadata is bounded and branch and environment values stay out of executable
 expressions. Git and runtime cache their width budgets. Unusual events can
 temporarily displace less important widgets. ZLE owns right-side clearance

@@ -14,6 +14,7 @@ const descriptions = {
   ssh: 'Host during SSH sessions',
   root: 'When running as root',
   operation: 'Git rebase, merge or pick',
+  stash: 'Saved Git stashes',
   project: 'Nearest project folder',
   runtime: 'Language or pinned version',
   env: 'Inside direnv or Nix',
@@ -52,12 +53,12 @@ export function editWidgets(draft, key) {
   return { ...draft, active: next };
 }
 
-export function widgetFrame({ index, active, version }, rows, width, ui) {
+export function widgetFrame({ index, active, version }, rows, width, ui, shell = 'zsh') {
   const widgets = widgetsFor(version);
   const { title, line, divider, bindings, key, quiet, page } = ui;
   const capacity = Math.min(widgets.length, rows - 7);
   const start = Math.max(0, Math.min(index - Math.floor(capacity / 2), widgets.length - capacity));
-  const order = 'Right side   ' + active.join(' > ');
+  const order = (shell === 'bash' ? 'Inline   ' : 'Right side   ') + active.join(' > ');
   const lines = [
     title('Widget editor   /   ' + (index + 1) + ' of ' + widgets.length),
     line(!active.length ? 'No widgets enabled' : order.length <= width ? order : 'Order   ' + active.join(' '), quiet),

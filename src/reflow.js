@@ -11,26 +11,28 @@ const marks = {
   network: ['╶┬╴', '╶┴╴'], surface: ['▌▌', '▐▌'], prompt: ['╶─╴', '╶┄╴'],
 };
 
-export function narrowIdentity(config, width) {
+export function narrowIdentity(config, width, limit) {
   const { engine, glyphs, info, label, weight } = config;
   const scene = new Scene(1, glyphs);
   const detail = random(config.ornamentSeed, 'ornament:narrow');
   const original = config.version >= 11 && config.scene.runs.find((run) => run.flow);
   const small = config.version >= 11 && width >= 33 && width < 39;
   let accent = detail.pick(marks[engine]);
+  if (limit) accent = accent.replace(' ', '').slice(0, 2);
   // At 34 columns two marks leave ten cells each for the path and input.
   if (small && width < 36) accent = accent.replace(' ', '').slice(0, 2);
   const hasMark = weight > 0 && (width >= 39 || small && (info || label.length + accent.length + 1 <= width - 13));
   const x = hasMark ? accent.length + 1 : 0;
   if (hasMark) [...accent].forEach((ch, i) => scene.text(0, left(i), ch, [1, 2, 4][i]));
-  const budget = width - (width < 39 ? 10 : 15) - x - 3;
+  const reserve = width < 39 ? 10 : config.version >= 11 && width < 46 ? 12 : 15;
+  const budget = (limit ?? width - reserve) - x - 3;
   let cells;
   if (info) {
-    const userWidth = config.user ? width < 39 ? 6 : width < 55 ? 7 : 8 : 0;
-    const separator = !userWidth ? '' : width < 55 ? ' ' : ' · ';
+    const userWidth = !config.user ? 0 : config.version >= 11 && width < 33 ? 4 : width < 39 || limit ? 6 : width < 55 ? 7 : 8;
+    const separator = !userWidth ? '' : width < 55 || limit ? ' ' : ' · ';
     const room = budget - userWidth - separator.length;
     const showLabel = label && room >= label.length + 14;
-    const pathWidth = Math.min(24, room - (showLabel ? label.length + 1 : 0));
+    const pathWidth = Math.min(limit ? 36 : 24, room - (showLabel ? label.length + 1 : 0));
     cells = budget - room + pathWidth + (showLabel ? label.length + 1 : 0);
     const words = [
       ...(userWidth ? [{ role: 'username', width: userWidth, ink: 2 }, { text: separator, ink: 1 }] : []),
@@ -79,7 +81,7 @@ function squeeze(design, width) {
   const live = scene.runs.find((run) => run.flow);
   if (!live || live.x.at || scene.runs.some((run) => run.kind === 'wire' ||
       run.x.at || run !== live && run.x.offset >= live.x.offset && run.purpose !== 'input')) return;
-  const reserve = width < 39 ? 10 : width < 46 ? 12 : width < 52 ? 15 : 17;
+  const reserve = width < 46 ? 10 : width < 52 ? 13 : 17;
   const saving = Math.max(0, cursor - width + reserve);
   if (!saving) return design;
   const parts = live.parts.map((part) => ({ ...part }));
@@ -89,7 +91,7 @@ function squeeze(design, width) {
   const take = user ? Math.max(0, Math.min(saving, user.width - 6)) : 0;
   if (user) user.width -= take;
   path.width -= saving - take;
-  if (path.width < (width < 39 ? 9 : width < 46 ? 8 : 10)) return;
+  if (path.width < (width < 39 ? 9 : 10)) return;
   const runs = scene.runs.map((run) => {
     if (run === live) return { ...run, width: run.width - saving, text: run.text.slice(saving), parts };
     if (run.purpose === 'input') return { ...run, x: left(run.x.offset - saving) };
@@ -102,13 +104,35 @@ export function widthPlan(design) {
   const plans = [{ min: 27, composition: design.compact }];
   if (design.version < 9) return [...plans, { min: 79, composition: design }];
   const end = fixedExtent(design);
-  const min = Math.min(79, Math.max(39, end, design.cursor + (design.height === 1 ? 17 : 24)));
+  const full = design.version >= 11 && design.height === 1 && design.info ? 46 : 39;
+  const min = Math.min(79, Math.max(full, end, design.cursor + (design.height === 1 ? 17 : 24)));
   plans[0].fixed = true;
   const cuts = design.version >= 11 ? [33, 36, 39, 46, 52, 58] : design.version >= 10 ? [33, 39, 46, 55] : [39, 55];
   for (const width of cuts) {
     if (width < min) plans.push({ min: width, composition: squeeze(design, width) ?? narrowIdentity(design, width), fixed: true });
   }
   plans.push({ min, composition: design, fixed: end <= 79 });
+  // A long folder can need more cells than the art leaves, even with
+  // parents removed. Prepare a second, compact rendering for that case.
+  // The runtime chooses between two strings. It never redraws the art.
+  if (design.version >= 11 && design.height === 1 && design.info) {
+    for (const plan of plans) {
+      const live = plan.composition.scene.runs.find((run) => run.flow);
+      const path = live?.parts.find((part) => part.role === 'directory');
+      if (!path) continue;
+      plan.path = path.width;
+      plan.folder = plan.min < 46 && design.pathDepth === 0;
+      if (plan.min < 33) continue;
+      const limit = Math.min(design.label ? 47 : 40, plan.min - (plan.min < 46 ? 10 : 14));
+      const extended = narrowIdentity(design, plan.min, limit);
+      const parts = extended.scene.runs.find((run) => run.flow).parts;
+      // A visible inscription stays visible when switching layouts.
+      const labeled = (items) => items.some((part) => part.text?.includes(design.label));
+      if (design.label && labeled(live.parts) && !labeled(parts)) continue;
+      const space = parts.find((part) => part.role === 'directory').width;
+      if (space > path.width) plan.extended = extended;
+    }
+  }
   return plans;
 }
 

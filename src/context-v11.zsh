@@ -4,38 +4,47 @@ _promptly_detach() {
   precmd_functions=("${(@)precmd_functions:#_promptly_update}")
 # @if duration
   preexec_functions=("${(@)preexec_functions:#_promptly_start}")
-  unset _promptly_started
+  unset _promptly_started _promptly_elapsed _promptly_realtime _promptly_timing
   unfunction _promptly_start
 # @end
-# @if git|operation|project|runtime
-  unset _promptly_here _promptly_root _promptly_refresh
+# @if git|operation|stash|project|runtime
+  unset _promptly_here _promptly_meta _promptly_file _promptly_refresh
 # @end
 # @if git
   unset _promptly_head _promptly_git_width
 # @end
+# @if stash
+  unset _promptly_stash_width
+# @end
 # @if runtime
   unset _promptly_runtime_width
+# @end
+# @if venv
+  unset _promptly_venv
 # @end
 # @if pipeline|operation|duration|write
   unset _promptly_events
 # @end
-# @if git|operation|runtime
+# @if git|operation|stash|runtime
   unfunction _promptly_read
 # @end
   unfunction _promptly_update _promptly_detach
 }
 
 # @if duration
-# SECONDS remains available on shells built without zsh/datetime.
-(( ${+EPOCHREALTIME} )) || zmodload -F zsh/datetime p:EPOCHREALTIME 2>/dev/null || true
-typeset -g _promptly_started=''
+# Only use the native clock in arithmetic. Fall back to SECONDS if
+# zsh/datetime is unavailable or a plain variable has taken its name.
+typeset -gi _promptly_realtime=1 _promptly_timing=0
+[[ ${(t)EPOCHREALTIME-} == *special* ]] ||
+  zmodload -F zsh/datetime p:EPOCHREALTIME 2>/dev/null || _promptly_realtime=0
+typeset -gF _promptly_started=0 _promptly_elapsed=0
 _promptly_start() {
-  typeset -g _promptly_started=${EPOCHREALTIME:-$SECONDS}
+  (( _promptly_started = _promptly_realtime ? EPOCHREALTIME : SECONDS, _promptly_timing = 1 ))
 }
 typeset -ga preexec_functions
 preexec_functions+=(_promptly_start)
 # @end
-# @if git|operation|runtime
+# @if git|operation|stash|runtime
 # Read one short line from a regular file. read -k keeps the partial result
 # at EOF. Success means it filled the entire buffer, so discard that input.
 _promptly_read() {
@@ -47,15 +56,21 @@ _promptly_read() {
   [[ -n $REPLY && $REPLY != *[[:cntrl:]]* ]]
 }
 # @end
-# @if git|operation|project|runtime
-typeset -g _promptly_here='' _promptly_root='' _promptly_refresh=0
+# @if git|operation|stash|project|runtime
+typeset -g _promptly_here='' _promptly_meta='' _promptly_file='' _promptly_refresh=0
 # @end
 # @if git
 typeset -g _promptly_head=''
 typeset -gi _promptly_git_width=0
 # @end
+# @if stash
+typeset -gi _promptly_stash_width=0
+# @end
 # @if runtime
 typeset -gi _promptly_runtime_width=0
+# @end
+# @if venv
+typeset -g _promptly_venv=''
 # @end
 # @if pipeline|operation|duration|write
 typeset -gi _promptly_events=0
@@ -72,45 +87,57 @@ _promptly_update() {
     return 0
   fi
 # @if pipeline|operation|duration|write
-  _promptly_events=0
+  # Leave the quiet slots alone until an event needs clearing.
+  if (( _promptly_events )); then
+    _promptly_events=0
 # @end
 # @if pipeline
-  _promptly_rights[@@PIPELINE@@]=''
+    _promptly_rights[@@PIPELINE@@]=''
+# @end
+# @if operation
+    _promptly_rights[@@OPERATION@@]=''
+# @end
+# @if duration
+    _promptly_rights[@@DURATION@@]=''
+# @end
+# @if write
+    _promptly_rights[@@WRITE@@]=''
+# @end
+# @if pipeline|operation|duration|write
+  fi
+# @end
+# @if pipeline
   if [[ $stages == *'|'* && $stages == *[1-9]* ]]; then
     _promptly_rights[@@PIPELINE@@]="  %F{@@ACCENT@@}pipe %16>@@ELLIPSIS@@>${stages}%>>%f"
     _promptly_events=$(( 7 + (${#stages} > 16 ? 16 : ${#stages}) ))
   fi
 # @end
 # @if duration
-  _promptly_rights[@@DURATION@@]=''
-  if [[ -n ${_promptly_started-} ]]; then
-    local -F elapsed=$(( ${EPOCHREALTIME:-$SECONDS} - _promptly_started ))
-    unset _promptly_started
-    if (( elapsed >= 2 )); then
-      local -i seconds=$(( elapsed + 0.5 ))
-      local took=${seconds}s
-      (( seconds >= 60 )) && took="$(( seconds / 60 ))m$(( seconds % 60 ))s"
-      _promptly_rights[@@DURATION@@]="  %F{@@ACCENT@@}${took}%f"
-      (( _promptly_events += 2 + ${#took} ))
-    fi
+  if (( _promptly_timing &&
+        (_promptly_elapsed = (_promptly_realtime ? EPOCHREALTIME : SECONDS) - _promptly_started) >= 2 )); then
+    local -i seconds=$(( _promptly_elapsed + 0.5 ))
+    local took=${seconds}s
+    (( seconds >= 60 )) && took="$(( seconds / 60 ))m$(( seconds % 60 ))s"
+    _promptly_rights[@@DURATION@@]="  %F{@@ACCENT@@}${took}%f"
+    (( _promptly_events += 2 + ${#took} ))
   fi
+  _promptly_timing=0
 # @end
-# @if git|operation|runtime
-  local REPLY
-# @end
-# @if git|operation|project|runtime
-  # Share a bounded ancestor walk. Notice cd, git init here and a removed
-  # checkout immediately. Recheck intermediate parents and markers every 5s.
-  if [[ $PWD != "$_promptly_here" || ( $_promptly_root != "$PWD" && -e .git ) ||
-        ( -n $_promptly_root && ! -e $_promptly_root/.git ) ]] || (( SECONDS >= _promptly_refresh )); then
-    _promptly_here=$PWD _promptly_root='' _promptly_refresh=$(( SECONDS + 5 ))
+# @if git|operation|stash|project|runtime
+  # Cache a directory or a pointer file. Its type check also detects
+  # removals and replacements. Recheck intermediate parents every 5s.
+  if [[ $PWD != "$_promptly_here" || ( $_promptly_meta != .git && $_promptly_file != .git && -e .git ) ||
+        ( -n $_promptly_meta && ! -d $_promptly_meta ) ||
+        ( -n $_promptly_file && ( ! -e $_promptly_file || -d $_promptly_file ) ) ]] ||
+      (( SECONDS >= _promptly_refresh )); then
+    _promptly_here=$PWD _promptly_meta='' _promptly_file='' _promptly_refresh=$(( SECONDS + 5 ))
     local dir=$PWD
     local -i depth=64
 # @end
 # @if project|runtime
     local project='' tool='' pin=''
 # @end
-# @if git|operation|project|runtime
+# @if git|operation|stash|project|runtime
     while (( depth-- >= 0 )); do
 # @end
 # @if project|runtime
@@ -144,16 +171,22 @@ _promptly_update() {
 # @if project
       if [[ -z $project && ( -n $tool || -f $dir/Makefile || -f $dir/CMakeLists.txt ) ]]; then project=$dir; fi
 # @end
-# @if git|operation|project|runtime
-      if [[ -e $dir/.git ]]; then _promptly_root=$dir; break; fi
+# @if git|operation|stash|project|runtime
+      if [[ -e $dir/.git ]]; then
+        # At the checkout root all probes can use a short relative path.
+        local dot=$dir/.git
+        [[ $dir == "$PWD" ]] && dot=.git
+        if [[ -d $dot ]]; then _promptly_meta=$dot; else _promptly_file=$dot; fi
+        break
+      fi
       [[ $dir == / ]] && break
       dir=${dir:h}
     done
 # @end
 # @if project
     _promptly_rights[@@PROJECT@@]=''
-    local name=${project:-$_promptly_root}
-    name=${name:t}
+    [[ -z $project && -n $_promptly_meta$_promptly_file ]] && project=$dir
+    local name=${project:t}
     if [[ -n $name && $name != *[[:cntrl:]]* ]]; then
       _promptly_rights[@@PROJECT@@]="  %F{@@INK@@}project %14>@@ELLIPSIS@@>${name//\%/%%}%>>%f"
     fi
@@ -162,6 +195,7 @@ _promptly_update() {
     _promptly_rights[@@RUNTIME@@]=''
     _promptly_runtime_width=0
     if [[ -n $tool ]]; then
+      local REPLY=''
       if [[ -n $pin ]] && _promptly_read "$pin" &&
           [[ ${#REPLY} -le 64 && $REPLY == [[:alnum:]]* && $REPLY != *[^[:alnum:].+/_*-]* ]]; then
         tool+=" $REPLY"
@@ -171,28 +205,22 @@ _promptly_update() {
       [[ $tool != *[^[:ascii:]]* && ${#tool} -lt 16 ]] && _promptly_runtime_width=$(( 2 + ${#tool} ))
     fi
 # @end
-# @if git|operation|project|runtime
+# @if git|operation|stash|project|runtime
   fi
 # @end
-# @if git|operation
+# @if git|operation|stash
   # Re-read worktree pointers, HEAD and operation state even on cache hits.
-  local meta=''
-  if [[ -n $_promptly_root ]]; then
-    meta=$_promptly_root/.git
-    if [[ ! -d $meta ]]; then
-      if _promptly_read "$meta" && [[ $REPLY == 'gitdir: '?* ]]; then
-        meta=${REPLY#gitdir: }
-        [[ $meta == /* ]] || meta=$_promptly_root/$meta
-      else
-        meta=''
-      fi
+  local REPLY='' meta=$_promptly_meta head=''
+  if [[ -n $_promptly_file ]]; then
+    if _promptly_read "$_promptly_file" && [[ $REPLY == 'gitdir: '?* ]]; then
+      meta=${REPLY#gitdir: }
+      [[ $meta == /* ]] || meta=${_promptly_file:h}/$meta
     fi
   fi
 # @end
 # @if git
   # Compare the bounded raw HEAD first. A checkout can replace it in the
   # same clock tick, and the usual unchanged case needs no parsing.
-  local head=''
   if [[ -n $meta && -f $meta/HEAD && ! -L $meta/HEAD ]]; then
     builtin read -rk 4096 -u 0 head 2>/dev/null < "$meta/HEAD" && head=''
   fi
@@ -217,7 +245,6 @@ _promptly_update() {
   fi
 # @end
 # @if operation
-  _promptly_rights[@@OPERATION@@]=''
   if [[ -n $meta ]]; then
     local op='' step='' total=''
     if [[ -d $meta/rebase-merge ]]; then
@@ -242,11 +269,13 @@ _promptly_update() {
   fi
 # @end
 # @if venv
-  local envdir=${VIRTUAL_ENV:-${CONDA_DEFAULT_ENV-}}
-  _promptly_rights[@@VENV@@]=''
-  if [[ -n $envdir && $envdir != *[[:cntrl:]]* ]]; then
-    local envname=${envdir:t}
-    _promptly_rights[@@VENV@@]="  %F{@@ACCENT@@}py %12>@@ELLIPSIS@@>${envname//\%/%%}%>>%f"
+  if [[ ${VIRTUAL_ENV:-${CONDA_DEFAULT_ENV-}} != "$_promptly_venv" ]]; then
+    _promptly_venv=${VIRTUAL_ENV:-${CONDA_DEFAULT_ENV-}}
+    _promptly_rights[@@VENV@@]=''
+    if [[ -n $_promptly_venv && $_promptly_venv != *[[:cntrl:]]* ]]; then
+      local envname=${_promptly_venv:t}
+      _promptly_rights[@@VENV@@]="  %F{@@ACCENT@@}py %12>@@ELLIPSIS@@>${envname//\%/%%}%>>%f"
+    fi
   fi
 # @end
 # @if env
@@ -266,10 +295,47 @@ _promptly_update() {
   fi
 # @end
 # @if write
-  _promptly_rights[@@WRITE@@]=''
   if [[ ! -w . ]]; then
     _promptly_rights[@@WRITE@@]='  %F{@@ACCENT@@}read-only%f'
     (( _promptly_events += 11 ))
+  fi
+# @end
+# @if stash
+  if (( _promptly_stash_width )); then
+    _promptly_rights[@@STASH@@]=''
+    _promptly_stash_width=0
+  fi
+  # Linked checkouts keep their own HEAD but share the stash reflog.
+  local common=$meta
+  if [[ -n $meta && -e $meta/commondir ]]; then
+    if _promptly_read "$meta/commondir"; then
+      common=$REPLY
+      [[ $common == /* ]] || common=$meta/$common
+    else
+      common=''
+    fi
+  fi
+  if [[ -n $common ]]; then
+    local log=$common/logs/refs/stash stash=''
+    if [[ -f $log && ! -L $log ]]; then
+      # Read at most 4 KiB. A full buffer proves presence, not a count.
+      # Keep the raw entries local and display only the array length.
+      unsetopt multibyte
+      local raw=''
+      if builtin read -rk 4096 -u 0 raw 2>/dev/null < "$log"; then
+        stash=stash
+      elif [[ -n $raw ]]; then
+        local -a entries=( ${(f)raw} )
+        (( $#entries )) && stash="stash $#entries"
+      fi
+    fi
+    if [[ -z $stash && -f $common/refs/stash && ! -L $common/refs/stash && -s $common/refs/stash ]]; then
+      stash=stash
+    fi
+    if [[ -n $stash ]]; then
+      _promptly_rights[@@STASH@@]="  %F{@@INK@@}${stash}%f"
+      _promptly_stash_width=$(( 2 + ${#stash} ))
+    fi
   fi
 # @end
   return 0

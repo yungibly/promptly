@@ -15,17 +15,36 @@ fi
 typeset -g _promptly_active=1
 unset _promptly_rows
 unset -m '_promptly_text<->' || true
-
+typeset -ga _promptly_sizes=(1 1 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 7 7 7 7 7 7 10 10 10 13 13 13 16 16 16 16 16 16 16 19 19 19 19 19 19 22 22 22 22 22 25)
+typeset -ga _promptly_limits=(0 0 0 0 0 0 9 0 0 10 0 0 10 0 0 13 0 0 17 0 0 19 0 0 22 0 0)
 typeset -ga _promptly_frames=(
-  '%F{#f2adff}%(?.>.%F{#ff8399}!)%f%b%k'
-  '%F{#f2adff}%(?.>.%F{#ff8399}!) %f%b%k'
-  '%F{#d3a3f8}%6>…>%n%>> %F{#f0eaf6}%7<…<%~%<< %F{#f2adff}%(?.».%F{#ff8399}!) %f%b%k'
-  '%F{#9f8fbe}⣀%F{#d3a3f8}⠞ %6>…>%n%>> %B%F{#f0eaf6}%10<…<%~%<<%b %F{#f2adff}%(?.».%F{#ff8399}!) %f%b%k'
-  '%K{#332b3a}%F{#d3a3f8}⠤◂%F{#f2adff}◑%F{#d3a3f8}▷%F{#e3caf8}°%k %F{#d3a3f8}%6>…>%n%>> %B%F{#f0eaf6}%10<…<%~%<<%b %F{#f2adff}%(?.».%F{#ff8399}!) %f%b%k'
-  '%K{#332b3a}%F{#d3a3f8}⠤◂%F{#f2adff}◑%F{#d3a3f8}▷%F{#e3caf8}°%k %F{#d3a3f8}%6>…>%n%>> %B%F{#f0eaf6}%11<…<%~%<<%b %F{#f2adff}%(?.».%F{#ff8399}!) %f%b%k'
-  '%K{#332b3a}%F{#d3a3f8}⠤◂%F{#f2adff}◑%F{#d3a3f8}▷%F{#e3caf8}°%k %F{#d3a3f8}%6>…>%n%>> %B%F{#f0eaf6}%15<…<%~%<<%b %F{#f2adff}%(?.».%F{#ff8399}!) %f%b%k'
-  '%K{#332b3a}%F{#d3a3f8}⠤◂%F{#f2adff}◑%F{#d3a3f8}▷%F{#e3caf8}°%k %F{#d3a3f8}%6>…>%n%>> %B%F{#f0eaf6}%19<…<%~%<<%b %F{#f2adff}%(?.».%F{#ff8399}!) %f%b%k'
-  '%K{#332b3a}%F{#d3a3f8}⠤◂%F{#f2adff}◑%F{#d3a3f8}▷%F{#e3caf8}°%k %F{#d3a3f8}%8>…>%n%>> %B%F{#f0eaf6}%22<…<%~%<<%b %F{#f2adff}%(?.».%F{#ff8399}!) %f%b%k'
+  $'%{\e[38;2;242;173;255m%}%(?.>.%{\e[38;2;255;131;153m%}!)%{\e[0m%}'
+  $'%{\e[38;2;242;173;255m%}%(?.>.%{\e[38;2;255;131;153m%}!)%{\e[0m%}'
+  $'%{\e[38;2;242;173;255m%}%(?.>.%{\e[38;2;255;131;153m%}!)%{\e[0m%}'
+  $'%{\e[38;2;242;173;255m%}%(?.>.%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;242;173;255m%}%(?.>.%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;242;173;255m%}%(?.>.%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;211;163;248m%}%4>…>%n%>> %{\e[1;38;2;240;234;246m%}%9<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;211;163;248m%}%4>…>%n%>> %{\e[1;38;2;240;234;246m%}%9<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;211;163;248m%}%4>…>%n%>> %{\e[1;38;2;240;234;246m%}%9<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;159;143;190m%}⣀%{\e[38;2;211;163;248m%}⠞ %6>…>%n%>> %{\e[1;38;2;240;234;246m%}%10<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;159;143;190m%}⣀%{\e[38;2;211;163;248m%}⠞ %6>…>%n%>> %{\e[1;38;2;240;234;246m%}%10<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;159;143;190m%}⣀%{\e[38;2;211;163;248m%}⠞ %6>…>%n%>> %{\e[1;38;2;240;234;246m%}%10<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%6>…>%n%>> %{\e[1;38;2;240;234;246m%}%10<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%6>…>%n%>> %{\e[1;38;2;240;234;246m%}%10<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;159;143;190m%}⣀%{\e[38;2;211;163;248m%}⠞ %6>…>%n%>> %{\e[1;38;2;240;234;246m%}%13<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%6>…>%n%>> %{\e[1;38;2;240;234;246m%}%13<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%6>…>%n%>> %{\e[1;38;2;240;234;246m%}%13<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;159;143;190m%}⣀%{\e[38;2;211;163;248m%}⠞ %6>…>%n%>> %{\e[1;38;2;240;234;246m%}%16<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%6>…>%n%>> %{\e[1;38;2;240;234;246m%}%17<…<%~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%6>…>%n%>> %{\e[1;38;2;240;234;246m%}%17<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;159;143;190m%}⣀%{\e[38;2;211;163;248m%}⠞ %6>…>%n%>> %{\e[1;38;2;240;234;246m%}%19<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%6>…>%n%>> %{\e[1;38;2;240;234;246m%}%19<…<%~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%6>…>%n%>> %{\e[1;38;2;240;234;246m%}%19<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;159;143;190m%}⣀%{\e[38;2;211;163;248m%}⠞ %6>…>%n%>> %{\e[1;38;2;240;234;246m%}%25<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%8>…>%n%>> %{\e[1;38;2;240;234;246m%}%22<…<%~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[48;2;51;43;58;38;2;211;163;248m%}⠤◂%{\e[38;2;242;173;255m%}◑%{\e[38;2;211;163;248m%}▷%{\e[38;2;227;202;248m%}°%{\e[49m%} %{\e[38;2;211;163;248m%}%8>…>%n%>> %{\e[1;38;2;240;234;246m%}%22<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
+  $'%{\e[38;2;159;143;190m%}⣀%{\e[38;2;211;163;248m%}⠞ %6>…>%n%>> %{\e[1;38;2;240;234;246m%}%27<…<%1~%<<%{\e[0m%} %{\e[38;2;242;173;255m%}%(?.».%{\e[38;2;255;131;153m%}!) %{\e[0m%}'
 )
 typeset -ga _promptly_rights=( '' '%(?..  %F{#ff8399}exit %?%f)' '' )
 
@@ -36,7 +55,7 @@ promptly_off() {
   [[ $_promptly_saved[5] == on ]] && setopt promptsubst || unsetopt promptsubst
   [[ $_promptly_saved[6] == on ]] && setopt promptbang || unsetopt promptbang
   [[ $_promptly_saved[7] == on ]] && setopt multibyte || unsetopt multibyte
-  unset _promptly_active _promptly_saved _promptly_frames _promptly_rows _promptly_rights _promptly_w
+  unset _promptly_active _promptly_saved _promptly_frames _promptly_rows _promptly_rights _promptly_w _promptly_sizes _promptly_limits
   unset -m '_promptly_text<->' || true
   unfunction promptly_off
   return 0
@@ -44,14 +63,14 @@ promptly_off() {
 
 setopt promptpercent promptsubst multibyte
 unsetopt promptbang
-PROMPT='${_promptly_frames[(COLUMNS<=39?(COLUMNS<=33?(COLUMNS<=27?(COLUMNS<=2?1:2):3):(COLUMNS<=36?4:5)):(COLUMNS<=52?(COLUMNS<=46?6:7):(COLUMNS<=57?8:9)))]}'
+PROMPT='${_promptly_frames[(_promptly_w=_promptly_sizes[COLUMNS>58?58:COLUMNS<1?1:COLUMNS],_promptly_w+(${(m)#${(%):-%~}}>_promptly_limits[_promptly_w])*(1+(${(m)#PWD:t}>_promptly_limits[_promptly_w])))]}'
 RPROMPT='${_promptly_rights[COLUMNS>=48?2:1]}${_promptly_rights[COLUMNS>=52+_promptly_git_width?3:1]}'
 PS2='%F{#9f8fbe}... %f'
 # Native shell context. This code is included only when requested.
 _promptly_detach() {
   emulate -L zsh
   precmd_functions=("${(@)precmd_functions:#_promptly_update}")
-  unset _promptly_here _promptly_root _promptly_refresh
+  unset _promptly_here _promptly_meta _promptly_file _promptly_refresh
   unset _promptly_head _promptly_git_width
   unfunction _promptly_read
   unfunction _promptly_update _promptly_detach
@@ -67,7 +86,7 @@ _promptly_read() {
   REPLY=${REPLY%$'\r'}
   [[ -n $REPLY && $REPLY != *[[:cntrl:]]* ]]
 }
-typeset -g _promptly_here='' _promptly_root='' _promptly_refresh=0
+typeset -g _promptly_here='' _promptly_meta='' _promptly_file='' _promptly_refresh=0
 typeset -g _promptly_head=''
 typeset -gi _promptly_git_width=0
 _promptly_update() {
@@ -77,36 +96,37 @@ _promptly_update() {
     _promptly_detach
     return 0
   fi
-  local REPLY
-  # Share a bounded ancestor walk. Notice cd, git init here and a removed
-  # checkout immediately. Recheck intermediate parents and markers every 5s.
-  if [[ $PWD != "$_promptly_here" || ( $_promptly_root != "$PWD" && -e .git ) ||
-        ( -n $_promptly_root && ! -e $_promptly_root/.git ) ]] || (( SECONDS >= _promptly_refresh )); then
-    _promptly_here=$PWD _promptly_root='' _promptly_refresh=$(( SECONDS + 5 ))
+  # Cache a directory or a pointer file. Its type check also detects
+  # removals and replacements. Recheck intermediate parents every 5s.
+  if [[ $PWD != "$_promptly_here" || ( $_promptly_meta != .git && $_promptly_file != .git && -e .git ) ||
+        ( -n $_promptly_meta && ! -d $_promptly_meta ) ||
+        ( -n $_promptly_file && ( ! -e $_promptly_file || -d $_promptly_file ) ) ]] ||
+      (( SECONDS >= _promptly_refresh )); then
+    _promptly_here=$PWD _promptly_meta='' _promptly_file='' _promptly_refresh=$(( SECONDS + 5 ))
     local dir=$PWD
     local -i depth=64
     while (( depth-- >= 0 )); do
-      if [[ -e $dir/.git ]]; then _promptly_root=$dir; break; fi
+      if [[ -e $dir/.git ]]; then
+        # At the checkout root all probes can use a short relative path.
+        local dot=$dir/.git
+        [[ $dir == "$PWD" ]] && dot=.git
+        if [[ -d $dot ]]; then _promptly_meta=$dot; else _promptly_file=$dot; fi
+        break
+      fi
       [[ $dir == / ]] && break
       dir=${dir:h}
     done
   fi
   # Re-read worktree pointers, HEAD and operation state even on cache hits.
-  local meta=''
-  if [[ -n $_promptly_root ]]; then
-    meta=$_promptly_root/.git
-    if [[ ! -d $meta ]]; then
-      if _promptly_read "$meta" && [[ $REPLY == 'gitdir: '?* ]]; then
-        meta=${REPLY#gitdir: }
-        [[ $meta == /* ]] || meta=$_promptly_root/$meta
-      else
-        meta=''
-      fi
+  local REPLY='' meta=$_promptly_meta head=''
+  if [[ -n $_promptly_file ]]; then
+    if _promptly_read "$_promptly_file" && [[ $REPLY == 'gitdir: '?* ]]; then
+      meta=${REPLY#gitdir: }
+      [[ $meta == /* ]] || meta=${_promptly_file:h}/$meta
     fi
   fi
   # Compare the bounded raw HEAD first. A checkout can replace it in the
   # same clock tick, and the usual unchanged case needs no parsing.
-  local head=''
   if [[ -n $meta && -f $meta/HEAD && ! -L $meta/HEAD ]]; then
     builtin read -rk 4096 -u 0 head 2>/dev/null < "$meta/HEAD" && head=''
   fi

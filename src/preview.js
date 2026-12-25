@@ -1,6 +1,7 @@
-import { spawnSync } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
+import { resolve } from 'node:path';
 import { compile, quoteZsh } from './compile.js';
+import { compileFor, runShell } from './shell.js';
 
 // Native width, including combining marks and wide directories. Append a
 // zero-width digit per occupied cell. Only the preview process sees the ruler.
@@ -18,11 +19,56 @@ function unpack(half) {
   return { text: half.slice(0, boundary), cells: half.length - boundary - 1 };
 }
 
-// One clean zsh for a whole set of comparisons. A single compound command
+// Keep the prompt loaded when moving between picker examples. Only
+// change directory when necessary. Let the export refresh live context.
+function locations(cwd, bash) {
+  let current = resolve(cwd ?? '.');
+  return (request, redraw) => {
+    const next = resolve(request.cwd ?? cwd ?? '.');
+    if (next === current) return '';
+    current = next;
+    return `builtin cd ${bash ? '' : '-q '}-- ${quoteZsh(next)} || exit 1\n` +
+      (redraw && !bash ? 'if (( ${+functions[_promptly_update]} )); then _promptly_update; fi\n' : '');
+  };
+}
+
+// Bash has no right prompt. The export budgets and counts the complete
+// prompt before handing it to Readline, including any inline widgets.
+function bashBatch(requests, cwd) {
+  let input = 'set -e\n{\n', active;
+  const move = locations(cwd, true);
+  for (const request of requests) {
+    const { design, width = 100, status = 0 } = request;
+    input += `COLUMNS=${width}\n` + move(request, design === active);
+    if (design !== active) {
+      if (active) input += 'promptly_off\n';
+      input += compileFor(design, 'bash');
+      active = design;
+    }
+    input += `\n_promptly_update ${status}\nprintf '%s\\0%s\\0' "$_promptly_cursor" "\${PS1@P}"\n`;
+  }
+  const result = runShell('bash', input + '}\n', { cwd });
+  if (result.error) throw new Error(`Could not run bash: ${result.error.message}`);
+  if (result.status || result.stderr) throw new Error(`Bash render failed: ${result.stderr.trim() || result.status}`);
+  const parts = result.stdout.split('\0');
+  if (parts.length !== requests.length * 2 + 1) throw new Error('Unexpected output from Bash preview.');
+  return requests.map(({ command = '', color = true }, i) => {
+    const cursor = Number(parts[2 * i]), line = parts[2 * i + 1] + command;
+    return { text: (color ? line : stripVTControlCharacters(line)) + '\n', cursor, right: 0 };
+  });
+}
+
+// One clean shell for a whole set of comparisons. A single compound command
 // prevents the interactive hooks from timing the preview script itself.
-// Only generated exports and validated numbers go into the program.
-export function previewBatch(requests, { cwd } = {}) {
+// Shell literals, generated exports and validated numbers only.
+export function previewBatch(requests, { cwd, shell = 'zsh' } = {}) {
   if (!requests.length) return [];
+  for (const { width = 100, status = 0 } of requests) {
+    if (!Number.isInteger(width) || width < 10 || width > 1000) throw new Error('Width must be an integer from 10 to 1000.');
+    if (!Number.isInteger(status) || status < 0 || status > 255) throw new Error('Status must be an integer from 0 to 255.');
+  }
+  if (shell === 'bash') return bashBatch(requests, cwd);
+  const move = locations(cwd, false);
   // A large widget list can exceed the width of the entire art canvas.
   // Keep the common case short, including batches with mixed widget counts.
   const large = ({ design, width = 100, leftOnly }) => !leftOnly && width > 96 && design?.widgets?.length >= 5;
@@ -33,16 +79,15 @@ export function previewBatch(requests, { cwd } = {}) {
   const typed = new Map();
   for (const request of requests) {
     const { design, width = 100, status = 0, leftOnly, command = '' } = request;
-    if (!Number.isInteger(width) || width < 10 || width > 1000) throw new Error('Width must be an integer from 10 to 1000.');
-    if (!Number.isInteger(status) || status < 0 || status > 255) throw new Error('Status must be an integer from 0 to 255.');
-    input += `COLUMNS=${width}\n`;
+    input += `COLUMNS=${width}\n` + move(request, design === active);
     if (design !== active) {
       if (active) input += 'promptly_off\n';
       input += compile(design);
       active = design;
     }
     input += measure('PROMPT', status);
-    if (leftOnly || (design.version >= 9 && width < 48)) {
+    if (leftOnly || (design.version >= 9 && (width < 48 ||
+        design.widgets.every((key) => key === 'jobs' || key === 'status' && status === 0)))) {
       input += "print -rn -- $'\\x1e\\0'\n";
     } else {
       input += measure('RPROMPT', status, large(request) ? 'wide' : 'ruler');
@@ -57,10 +102,7 @@ export function previewBatch(requests, { cwd } = {}) {
       input += `print -rnP -- ${quoteZsh(command.replaceAll('%', '%%'))}"%{\x1e%}$tape"\nprint -rn -- $'\\0'\n`;
     }
   }
-  const result = spawnSync('zsh', ['-f'], {
-    input: input + '}\n', encoding: 'utf8', cwd, maxBuffer: 8 * 1024 * 1024, timeout: 10000,
-    env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' },
-  });
+  const result = runShell('zsh', input + '}\n', { cwd });
   if (result.error) throw new Error(`Could not run zsh: ${result.error.message}`);
   if (result.status !== 0 || result.stderr) throw new Error(`zsh render failed: ${result.stderr.trim() || result.status}`);
   const halves = result.stdout.split('\0');
@@ -78,6 +120,6 @@ export function previewBatch(requests, { cwd } = {}) {
 }
 
 export function previewFrame(design, options = {}) {
-  return previewBatch([{ ...options, design }], { cwd: options.cwd })[0];
+  return previewBatch([{ ...options, design }], { cwd: options.cwd, shell: options.shell })[0];
 }
 export const preview = (design, options) => previewFrame(design, options).text;

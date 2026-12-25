@@ -91,12 +91,13 @@ test('small exports contain only text, parameter arithmetic, and undo support', 
   assert.doesNotMatch(source, /\$\((?!\()|_promptly_(?:paint|wire|expand)\(|add-zsh-hook|add-zle-hook|for\s*\(\(/);
 });
 
-test('literal inks compile to native colors and reject anything but six-digit hex', () => {
+test('literal inks compile to precomputed RGB and reject anything but six-digit hex', () => {
   const design = createCurrentDesign({ seed: 'literal-ink', engine: 'surface' });
   // Isolate the ink under test from generated live fields and artwork.
   design.scene = new Scene(1).text(0, left(), '▀', { fg: '#FFAA00', bg: '#102030' });
   const source = compile(design);
-  assert.ok(source.includes('%K{#102030}') && source.includes('%F{#FFAA00}'));
+  assert.doesNotMatch(source, /\x1b/);
+  assert.match(rendered(source, [80])[0], /\x1b\[48;2;16;32;48;38;2;255;170;0m▀/);
   for (const ink of ['#12345', 'red', '#123456}%F{#000000', '#gggggg']) {
     design.scene.runs.at(-1).ink = ink;
     assert.throws(() => compile(design), /Invalid ink/);

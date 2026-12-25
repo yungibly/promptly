@@ -23,16 +23,17 @@ export const families = {
 
 export const help = `
   P R O M P T L Y
-  Design a one-line zsh prompt. Try Space to reroll and ? for controls.
+  Design a one-line zsh or Bash prompt. Try Space to reroll and ? for controls.
 
   Start here
     promptly                         Open the interactive picker in a terminal
     promptly setup                   Pick and save under your config directory
+    promptly setup --shell bash      Pick a prompt for Bash 5.1 or later
     promptly setup --force           Reopen that file and save changes with e
     promptly gallery --clock         Compare five designs with a clock
     promptly preview --seed spore    See one design in the current directory
     promptly fit --git --clock       Check typing space at 40, 60, 80 and 120 columns
-    promptly bench --widgets dev     Time zsh redraws with your project context
+    promptly bench --widgets dev     Time redraws with your project context
     promptly doctor                  Check zsh, Unicode and terminal support
 
   In the picker
@@ -42,27 +43,30 @@ export const help = `
 
   Use it
     source <(promptly --short)       Try a compact prompt in this zsh session
+    source <(promptly --shell bash)  Try it in this Bash session
     promptly_off                     Restore your previous prompt
     promptly --out prompt.zsh        Save a fresh design for later
     source ./prompt.zsh              Activate a saved prompt
     promptly explore --from prompt.zsh
                                      Reopen a prompt without executing the file
-    promptly export                  Print sourceable zsh, including in a terminal
+    promptly export                  Print shell code, including in a terminal
     promptly | pbcopy                Copy source on macOS
 
   Customize
+    --shell zsh|bash                 Default zsh. A .bash file selects Bash
     --short                          Just the current folder, without the username
     --no-user                        Hide the username and keep the path
     --path-depth N                   Last N path components, 0 for the full path
     --label TEXT                     Add a short inscription, up to 20 characters
     --no-info / --info               Hide or restore live text
-    --clock                          Add a 24-hour clock on the right
+    --clock                          Add a 24-hour clock
     --git                            Show the local Git branch in a checkout
+    --stash                          Show stashed changes in a checkout
     --duration                       Time commands that take at least two seconds
     --widgets LIST                   essentials (default), dev, remote, workbench, ops,
                                      quiet or a comma-separated list in display order
                                      status, jobs, git, duration, venv, ssh, root,
-                                     operation, project, runtime, pipeline, write,
+                                     operation, stash, project, runtime, pipeline, write,
                                      env, container, host, history, level, date,
                                      clock, clock12, seconds or none
     --widgets dev --clock            Git, slow commands, Python, jobs, errors, time
@@ -98,7 +102,7 @@ export const help = `
     --count N                        Gallery size, 1–24
     --preview                        Shortcut for the preview command
     --no-color                       Plain preview or explorer
-    --from FILE                      Start with a saved .json recipe or .zsh prompt
+    --from FILE                      Start with a .json recipe, .zsh or .bash export
     --favorites FILE                 Keep explorer favorites across sessions
     --out FILE                       Save to a specific file
     --force                          Allow replacing that file
@@ -112,7 +116,8 @@ export const help = `
     --help / --version               Show help or the CLI version
 
   Piping or redirecting promptly always produces shell code by default.
-  Preview and activation use zsh 5.8+. Startup files are left alone.
+  Use zsh 5.8+ or Bash 5.1+. Bash keeps widgets inline on a single row.
+  Startup files are left alone.
 `;
 
 export function engineGuide() {

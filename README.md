@@ -1,6 +1,6 @@
 # Promptly
 
-Design a **one-line zsh prompt** that leaves room to type. Choose a look,
+Design a **one-line zsh or Bash prompt** that leaves room to type. Choose a look,
 try it in your shell and keep it as a standalone file. Every one of the 18
 families defaults to a single row. The lines below are nine separate prompts.
 
@@ -23,12 +23,16 @@ promptly
    Press **q** to leave without exporting.
 
 The first save uses `./prompt.zsh`. Later picks use `prompt-2.zsh` and so on.
-Run `promptly_off` in zsh to return to your old prompt.
+Run `promptly_off` to return to your old prompt.
+
+**Using Bash 5.1 or newer?** Run `promptly --shell bash`. The picker saves
+`prompt.bash` and shows widgets just before the input cue. The default shell
+is zsh 5.8+. [See Bash setup, macOS instructions and limitations](docs/bash.md).
 
 Already installed? Run `brew update && brew upgrade yungibly/tap/promptly`.
 You can also use a [standalone binary](https://github.com/yungibly/promptly/releases)
 or replace `promptly` with `node bin/promptly.js` from a checkout with Node 22+.
-Activation and native previews require zsh 5.8+.
+You only need the target shell for previews and activation.
 
 ![Six prompts in the picker. Numbers select a design and Space refreshes the choices.](docs/chooser.png)
 
@@ -63,15 +67,22 @@ want it on every launch. Promptly leaves your startup files alone.
   Import reads the embedded JSON recipe without executing the shell file.
 - `promptly explore --favorites favorites.json --out winner.zsh` keeps a
   collection across sessions. Without `--favorites`, favorites last until you quit.
-- `promptly doctor` checks native zsh expansion, undo, locale and terminal support.
+- `promptly doctor` checks native expansion, undo, locale and terminal support.
+  Add `--shell bash` to check Bash.
+- `promptly export --from prompt.zsh --out prompt.bash` converts a saved
+  one-row design. The filename selects the shell. Only recipe data is read.
 
 ## Choose what appears
 
-The left side shows your username and directory. When a command fails, the
-input marker turns into a red `!` and the right side shows the actual exit
-code. A successful command clears both. Short paths release space for typing
-and long paths keep their ending. A split pane gets a compact rendering.
-Zsh clears the right side when the command reaches it.
+The left side shows your username and directory. Short paths leave more room
+for typing. When space gets tight, Promptly drops whole parent folders.
+It can shrink the artwork to keep the current folder readable. Only names
+that still exceed the available cells get an ellipsis.
+
+When a command fails, the input marker turns into a red `!`. The exit code
+appears on the right in zsh or before the cue in Bash when it fits.
+A successful command clears both. Zsh clears the right side when the
+command reaches it. Bash reserves space for typing before adding widgets.
 
 ```zsh
 promptly preview --short --clock --status 42
@@ -99,10 +110,14 @@ promptly bench --from prompt.zsh --iterations 1000
 ```
 
 `bench` reports microseconds per prompt and the size of the exported file.
-It times the selected hooks and both sides of the prompt in a fresh zsh with
+It times the selected hooks and prompt expansion in a fresh shell with
 an empty `PATH`. The result is the median of five warm batches. Shell startup,
 generation and terminal drawing are outside the timer. Use `--json` with
 either command for scripts.
+
+For a comparison that includes shell startup and interactive commands, see
+[Promptly versus Starship](docs/benchmarks.md). The interactive benchmark
+checks the visible output of each configuration before accepting its timings.
 
 ### Widgets
 
@@ -119,7 +134,7 @@ Right move an enabled widget. Enter applies your changes and Esc cancels.
 | `ops` | Everything in `remote` plus containers, direnv or Nix, read-only directories and slow commands. |
 | `quiet` | An unchanging input marker and no right-hand details. |
 
-`--clock`, `--git` and `--duration` add to your selection. A comma-separated
+`--clock`, `--git`, `--stash` and `--duration` add to your selection. A comma-separated
 list replaces it and sets the display order. For example, `--widgets status,git,clock`
 puts the clock last.
 
@@ -127,9 +142,10 @@ puts the clock last.
 | --- | --- |
 | `status` | A red `!` and a code such as `exit 42` on failure. |
 | `jobs` | A count such as `1 job` while work is running in the background. |
-| `clock`, `clock12` or `seconds` | Local time in 24-hour, 12-hour or 24-hour format with seconds. Updates on redraw. |
+| `clock`, `clock12` or `seconds` | Local time in 24-hour, 12-hour or 24-hour format with seconds. Updates on zsh redraw or the next Bash prompt. |
 | `date` | Local month and day. |
 | `git` | Branch inside a local checkout or linked worktree, or an abbreviated detached HEAD. |
+| `stash` | `stash 2` for two saved changesets. Large or unavailable reflogs with a loose ref show `stash`. Hidden when empty. |
 | `operation` | Merge, rebase, patch application, cherry-pick, revert or bisect, with progress when available. |
 | `pipeline` | Stage codes such as `pipe 1\|0` for `false \| true`, even if the last command succeeded. |
 | `project` | Nearest project folder, falling back to the repository name. |
@@ -148,8 +164,8 @@ The right side needs at least 48 columns and room beside the input. Some
 secondary details wait for wider panes. The failure marker works even at the
 smallest sizes. `--status 1` simulates a failure in `preview`, `gallery` or `fit`.
 
-All exports run in zsh with an empty `PATH`. The default prompt and clock
-use native prompt escapes. Context widgets opt into zsh hooks removed by
+Both renderers run with an empty `PATH`. In zsh the default prompt and clock
+use native prompt escapes. Context widgets opt into hooks removed by
 `promptly_off`. Git rereads HEAD and operation files at each prompt. Project
 discovery searches up to 64 parent directories, then caches the result until
 you change directory or five seconds pass. A new project marker in a parent
@@ -191,8 +207,8 @@ Space shuffles styles or generates new colors. Use **u** to undo a selection.
 
 `promptly gallery --count 18` samples all families before repeating one.
 Use `--engine` to focus on a family. See [ten consecutive rolls](docs/defaults.png)
-and [more examples](docs/systems.png). Taller designs require an explicit
-height such as `--height 2` or a saved recipe.
+and [more examples](docs/systems.png). Bash supports one row. In zsh, taller
+designs require an explicit height such as `--height 2` or a saved recipe.
 
 | Engine | One-row design | Supported heights |
 | --- | --- | --- |
@@ -248,7 +264,7 @@ and repeated marks. Galleries also compare shapes inside terminal cells.
 `inspect` saves a recipe. `--program` adds drawing instructions and quality
 measurements. Mutations vary `structure`, `ornament` or `all` while preserving
 resolved colors. Current recipes use format 11. Formats 6–10 retain their exact
-exports. Asking for a newer feature can upgrade a recipe when editing.
+zsh exports. Asking for a newer feature can upgrade a recipe when editing.
 Versions 1–5 are retired and their existing standalone exports still work.
 
 ## Development
@@ -260,10 +276,12 @@ npm run examples
 npm run build
 npm run test:binary
 TUI_TEST_BIN=.tools/tui-test npm run test:terminal
+TUI_TEST_BIN=.tools/tui-test npm run test:bash-terminal
 ```
 
 Builds use [Bun 1.4.2](https://bun.sh/docs/bundler/executables). Binary tests
 compare the packaged CLI with the source in an isolated directory.
+Run them with zsh 5.8+ and Bash 5.1+ on `PATH`.
 
 The terminal suite uses [microsoft/tui-test](https://github.com/microsoft/tui-test)
 `0.1.0-beta.5` with Ghostty and isolated zsh startup files. It checks cursor
