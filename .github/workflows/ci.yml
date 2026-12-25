@@ -45,6 +45,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y zsh
       - name: Use modern Bash for the optional Bash renderer
         if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
         run: |
           if [ ! -x "$(brew --prefix bash)/bin/bash" ]; then brew install bash; fi
           echo "$(brew --prefix bash)/bin" >> "$GITHUB_PATH"
