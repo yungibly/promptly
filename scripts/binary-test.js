@@ -72,6 +72,12 @@ try {
   // including values different from the root seed. No source modules or JS
   // runtime are available to the copied executable in this working directory.
   const isolated = { ...environment, PATH: '/no-external-runtime' };
+  const dev = run(['--seed', 'studio', '--widgets', 'dev', '--short'], isolated);
+  assert.equal(dev.stdout, compile(createDesign({ seed: 'studio', user: false, pathDepth: 1, widgets: 'dev' })));
+  writeFileSync(join(directory, 'studio.zsh'), dev.stdout);
+  assert.equal(run(['--from', 'studio.zsh'], isolated).stdout, dev.stdout);
+  assert.match(run(['doctor']).stdout, /Native preview, failure feedback and undo passed/);
+  checks += 3;
   for (const engine of ['surface', 'prompt', 'network', 'assembly']) {
     const design = createDesign({ version: 7, engine, seed: `packaged-recipe/${engine}`, label: 'finn',
       complexity: 8, height: engine === 'network' ? 4 : 3,

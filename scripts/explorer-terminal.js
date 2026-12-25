@@ -1,6 +1,7 @@
 // Integration checks share the main suite's real Ghostty session. UI actions
 // await a visible result: visual-idle alone can precede a native zsh preview.
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fromRecipe } from '../src/design.js';
 import { preview } from '../src/preview.js';
 import { quoteZsh } from '../src/compile.js';
@@ -50,8 +51,39 @@ export function testExplorer({ tui, state, check, eventually, snapshot, output }
   waitText('\nwinner\n');
   submit('promptly_off; clear'); shell();
   const packaged = existsSync('dist/promptly');
+  const fresh = mkdtempSync(file('setup-'));
+  const cli = packaged ? quoteZsh(resolve('dist/promptly')) : 'node ' + quoteZsh(resolve('bin/promptly.js'));
+  submit(`cd ${quoteZsh(fresh)}; clear; ${cli} --seed new-user`);
+  waitText('seed new-user |'); waitText('Save to '); snapshot('first-launch');
+  key('e'); shell();
+  const first = readFileSync(resolve(fresh, 'prompt.zsh'), 'utf8');
+  check(first.includes('"seed":"new-user"') && state().text.includes('Run in zsh'), 'first pick was not saved with activation instructions');
+  submit(`${cli} --seed next-user`);
+  waitText('prompt-2.zsh'); key('q'); shell();
+  check(!existsSync(resolve(fresh, 'prompt-2.zsh')), 'quit created a file');
+  const setup = `XDG_CONFIG_HOME=${quoteZsh(fresh)} ${cli} setup`;
+  submit(`${setup} --seed beginner --short --widgets dev`);
+  waitText('seed beginner |'); key('e'); shell();
+  const configured = resolve(fresh, 'promptly/prompt.zsh');
+  check(existsSync(configured) && state().text.includes('startup files are unchanged'), 'setup did not explain activation');
+  submit(`${setup} --force`);
+  waitText('seed beginner |'); key('t'); waitText('24-hour clock'); key('e'); shell();
+  const edited = JSON.parse(readFileSync(configured, 'utf8').match(/^# Recipe: (.+)$/m)[1]);
+  check(!edited.user && edited.pathDepth === 1 && edited.widgets.includes('git') && edited.widgets.includes('clock'), 'setup edit lost a setting');
+  submit(`cd ${quoteZsh(resolve('.'))}; clear; print -r -- SETUP-PASSED`);
+  waitText('SETUP-PASSED\nbefore>'); shell();
+  console.log('PASS terminal default, first save, quit without saving, config setup and re-edit');
   submit(`${packaged ? './dist/promptly' : 'node bin/promptly.js'} explore --seed export-stdout > ${quoteZsh(file('stdout.zsh'))}`);
   waitText('seed export-stdout |');
+  key('?'); waitText('Keyboard guide'); key('?');
+  key('g'); waitText('Choose a prompt'); snapshot('explorer-choices');
+  key('2'); waitText('Prompt selected.');
+  key('u'); waitText('seed export-stdout |');
+  key('i'); waitText('Widget editor');
+  key('Down', 'Down', 'Space', 'Left'); waitText('status > clock > jobs');
+  snapshot('explorer-widgets');
+  key('Enter'); waitText('Widgets applied.');
+  key('u'); waitText('Restored previous prompt.');
   key('t'); waitText('24-hour clock');
   waitText('after exit 1');
   snapshot('explorer-inline');

@@ -1,12 +1,22 @@
-// All widgets use native prompt escapes. The shell reads the previous
-// command status, running jobs and clock when it expands the prompt.
+// The default widgets use native prompt escapes. Optional context comes
+// from zsh builtins and is kept separate from the drawing instructions.
 export const defaults = ['status', 'jobs'];
-export const widgets = [...defaults, 'clock', 'clock12', 'host', 'history', 'level'];
+const nativeWidgets = [...defaults, 'clock', 'clock12', 'host', 'history', 'level'];
+export const widgets = [...nativeWidgets, 'git', 'duration', 'venv', 'ssh', 'root'];
+export const widgetPresets = {
+  quiet: [], essentials: defaults,
+  dev: ['status', 'git', 'duration', 'venv', 'jobs'],
+  remote: ['status', 'ssh', 'root', 'level', 'jobs'],
+};
 
-export function widgetList(value = defaults) {
-  const list = typeof value === 'string' ? value === 'none' ? [] : value.split(',') : value;
-  if (!Array.isArray(list) || !list.every((key) => widgets.includes(key))) {
-    throw new Error(`Widgets must be none or a comma-separated list of ${widgets.join(', ')}.`);
+export function widgetList(value = defaults, version = 10) {
+  const allowed = version < 10 ? nativeWidgets : widgets;
+  const list = typeof value !== 'string' ? value
+    : value === 'none' ? []
+    : version >= 10 && Object.hasOwn(widgetPresets, value) ? widgetPresets[value]
+    : value.split(',').map((key) => key.trim());
+  if (!Array.isArray(list) || !list.every((key) => allowed.includes(key))) {
+    throw new Error(`Widgets must be none or a comma-separated list of ${allowed.join(', ')}.`);
   }
   if (new Set(list).size !== list.length) throw new Error('Choose each widget once.');
   if (list.includes('clock') && list.includes('clock12')) throw new Error('Choose either clock or clock12.');
@@ -30,6 +40,8 @@ export function rightWidgets(design) {
     clock12: '  ' + ink(2, '%D{%I:%M %p}'),
     host: '  ' + ink(3, '@%16>..>%m%>>'),
     history: '  ' + ink(2, '#%h'),
+    root: `%(!.  %F{${failureColor(design)}}root%f.)`,
+    ssh: '  ' + ink(3, 'ssh %16>..>%m%>>'),
     level: `%(2L.  ${ink(3, 'sh %L')}.)`,
   };
   return widgets.map((key) => fragments[key]).join('');

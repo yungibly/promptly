@@ -101,11 +101,12 @@ test('one-row galleries compare subcell shapes and include every family before r
   assert.notDeepEqual(signature(tiles('────')), signature(tiles('┄┄┄┄')));
   assert.notDeepEqual(signature(tiles('◇──◇')), signature(tiles('·──·')));
   const options = { seed: 'one-row-gallery' };
-  const designs = gallery(options, 18);
+  const families = Object.keys(engines).length;
+  const designs = gallery(options, families * 2);
   assert.ok(designs.every((d) => d.height === 1 && d.scene.rows === 1));
   assert.equal(new Set(designs.map((d) => JSON.stringify(signature(d)))).size, designs.length);
-  for (const offset of [0, 9]) assert.deepEqual(new Set(designs.slice(offset, offset + 9).map((d) => d.engine)), new Set(Object.keys(engines)));
-  assert.deepEqual(gallery({ ...options, glyphs: 'ascii', background: 'light' }, 18).map((d) => d.seed), designs.map((d) => d.seed));
+  for (const offset of [0, families]) assert.deepEqual(new Set(designs.slice(offset, offset + families).map((d) => d.engine)), new Set(Object.keys(engines)));
+  assert.deepEqual(gallery({ ...options, glyphs: 'ascii', background: 'light' }, families * 2).map((d) => d.seed), designs.map((d) => d.seed));
 });
 
 test('clean command entry and joined strokes beat blocked input, indentation and holes', () => {

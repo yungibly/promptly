@@ -160,7 +160,7 @@ try {
   submit(`source ${quoteZsh(`${output}/ascii.zsh`)}; clear`);
   check(/^[\x20-\x7e\n]*$/.test(state().text), 'ASCII prompt leaked Unicode');
   snapshot('ascii');
-  const specimens = gallery({ seed: 'possibility', complexity: 8 }, 8);
+  const specimens = gallery({ seed: 'possibility', complexity: 8 }, engineNames().length);
   check(new Set(specimens.map((specimen) => specimen.engine)).size === specimens.length, 'mixed gallery repeated a family before showing the others');
   for (const [i, specimen] of specimens.entries()) {
     const { cursor } = previewFrame(specimen, { width: 120 });
@@ -230,6 +230,21 @@ try {
   check(state().text.includes('promptly') && !state().text.includes('/promptly'), 'directory-only path depth ignored');
   snapshot('directory-only');
   console.log('PASS status, clock, jobs, right-side clearance and single-row resize');
+
+  const developer = quoteZsh(resolve('examples/developer.zsh'));
+  const demo = resolve(output, 'demo');
+  mkdirSync(resolve(demo, '.git'), { recursive: true });
+  writeFileSync(resolve(demo, '.git/HEAD'), 'ref: refs/heads/main\n');
+  submit(`cd ${quoteZsh(demo)}; export VIRTUAL_ENV=/tmp/studio; source ${developer}; source ${developer}; clear`);
+  check(/git main  py studio/.test(lastLine()), 'missing Git branch or virtual environment');
+  submit('sleep 2.1; false');
+  eventually(() => /! +exit 1  git main  [2-9]s  py studio/.test(lastLine()), 'slow failure did not report elapsed time and exit status');
+  snapshot('developer');
+  submit('print -r -- "STATUS:$?"');
+  check(state().text.includes('\nSTATUS:1\n') && !lastLine().includes('exit 1'), 'context hooks lost status or kept stale failure');
+  submit(`unset VIRTUAL_ENV; cd ${quoteZsh(root)}; promptly_off; print -r -- "HOOKS:\${(j:,:)precmd_functions}/\${(j:,:)preexec_functions}"`);
+  check(state().text.includes('\nHOOKS:promptly_test_hook/\n'), 'context hooks leaked or removed another hook');
+  console.log('PASS Git, Python, duration, error status and additive hook cleanup');
 
   // Identity slots must update through native prompt expansion after cd, without
   // regenerating or re-sourcing the exported prompt. Preview uses this same file.
@@ -365,12 +380,12 @@ try {
   const defaultPool = Array.from({ length: 500 }, (_, i) => {
     const specimen = createDesign({ seed: `slot-machine/${i + 1}` });
     const shape = signature(specimen);
-    return { specimen, metrics: { rows: specimen.scene.rows, cells: Math.round(shape[2] * specimen.scene.rows * 79), density: shape[2], complexity: specimen.complexity, weight: specimen.weight } };
+    return { specimen, metrics: { rows: specimen.scene.rows, width: specimen.cursor, cells: Math.round(shape[2] * specimen.scene.rows * 79), density: shape[2], complexity: specimen.complexity, weight: specimen.weight } };
   });
   const defaultBatch = defaultPool.slice(0, 24);
   const extremeCriteria = [
     ['fewest cells', 'cells', false], ['most cells', 'cells', true],
-    ['shortest', 'rows', false], ['tallest', 'rows', true],
+    ['narrowest', 'width', false], ['widest', 'width', true],
     ['lowest complexity budget', 'complexity', false], ['highest complexity budget', 'complexity', true],
     ['lowest role weight', 'weight', false], ['highest role weight', 'weight', true],
     ['sparsest', 'density', false], ['densest', 'density', true],
@@ -456,7 +471,7 @@ try {
     const suffix = commonColors ? '-normalized' : '';
     const lines = ['  P R O M P T L Y  /  seed-only defaults', `  ${title} / ${commonColors ? 'fixed grayscale' : 'natural colors'}`, ''];
     for (const { specimen, metrics, labels } of entries) {
-      lines.push(`  ${specimen.seed}  |  ${specimen.engine}  |  detail ${metrics.complexity}  |  ${metrics.rows} rows${labels ? `  |  ${labels.join(', ')}` : ''}`, '');
+      lines.push(`  ${specimen.seed}  |  ${specimen.engine}  |  detail ${metrics.complexity}  |  ${metrics.width} columns${labels ? `  |  ${labels.join(', ')}` : ''}`, '');
       lines.push(preview(commonColors ? createDesign({ ...recipe(specimen), colors: commonColors }) : specimen, { width: 120 }).trimEnd(), '');
     }
     const sheet = `${output}/${name}${suffix}.ansi`;

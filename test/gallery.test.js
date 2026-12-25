@@ -54,12 +54,10 @@ test('filled surfaces and thin strokes remain distinct at the same occupied coor
   assert.notDeepEqual(signature(line), signature(text));
 });
 
-test('default galleries show every family while tall specimens keep to their share', () => {
+test('default galleries show every family on one row', () => {
   for (const seed of ['possibility', 'gallery-share', 'review/7']) {
-    const designs = gallery({ seed }, 12);
+    const designs = gallery({ seed }, Object.keys(engines).length);
     assert.deepEqual(new Set(designs.map((d) => d.engine)), new Set(Object.keys(engines)));
-    // Automatic version-8 rolls are mostly one to three rows; distance alone
-    // would fill the collection with the tallest candidates.
-    assert.ok(designs.filter((d) => d.height > 3).length <= 2, seed);
+    assert.ok(designs.every((d) => d.height === 1), seed);
   }
 });

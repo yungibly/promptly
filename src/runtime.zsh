@@ -5,8 +5,8 @@
 
 # Retire the renderer when replacing a prompt exported by Promptly < 0.6.
 (( ${+functions[_promptly_build]} )) && promptly_off
-if (( ! ${+_promptly_active} )); then
-  typeset -ga _promptly_saved=( "$PROMPT" "$RPROMPT" "$PS2"
+@@DETACH@@if (( ! ${+_promptly_active} )); then
+  typeset -ga _promptly_saved=( "$PROMPT" "@@RIGHT_BEFORE@@" "$PS2"
     "$options[promptpercent]" "$options[promptsubst]" "$options[promptbang]" "$options[multibyte]" )
 fi
 typeset -g _promptly_active=1
@@ -19,7 +19,7 @@ unset -m '_promptly_text<->'
 typeset -ga _promptly_rights=( '' @@RIGHT@@ )
 
 promptly_off() {
-  PROMPT=$_promptly_saved[1] RPROMPT=$_promptly_saved[2] PS2=$_promptly_saved[3]
+@@CLEANUP@@  PROMPT=$_promptly_saved[1] RPROMPT=$_promptly_saved[2] PS2=$_promptly_saved[3]
   [[ $_promptly_saved[4] == on ]] && setopt promptpercent || unsetopt promptpercent
   [[ $_promptly_saved[5] == on ]] && setopt promptsubst || unsetopt promptsubst
   [[ $_promptly_saved[6] == on ]] && setopt promptbang || unsetopt promptbang
@@ -33,5 +33,5 @@ promptly_off() {
 setopt promptpercent promptsubst multibyte
 unsetopt promptbang
 PROMPT=@@PROMPT@@
-RPROMPT='${_promptly_rights[$(( ${COLUMNS:-80} >= @@RIGHT_MIN@@ ? 2 : 1 ))]}'
-PS2=@@PS2@@
+RPROMPT=@@RIGHT_PROMPT@@
+PS2=@@PS2@@@@CONTEXT@@

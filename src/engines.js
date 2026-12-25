@@ -21,6 +21,11 @@ export const engines = {
   automaton: { rows: [1, 8], heights: [2, 3, 3, 4, 5, 6, 8], footprint: [1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 2, 4], controls: true, weight: 0.9, since: 8 },
   growth: { rows: [1, 8], heights: [3, 3, 4, 4, 5, 6, 8], footprint: [3, 3, 3, 2], controls: true, weight: 0.4, since: 8 },
   plot: { rows: [1, 8], heights: [1, 2, 3, 4, 5, 6, 8], footprint: [3, 3, 3, 2], controls: true, weight: 0.5, since: 8 },
+  // Version 10 introduces four horizontal families. Earlier versions never pick these.
+  ribbon: { rows: [1, 3], controls: true, compact: true, weight: 1, since: 10 },
+  skyline: { rows: [1, 3], controls: true, weight: 0.65, since: 10 },
+  lunar: { rows: [1, 3], controls: true, weight: 0.65, since: 10 },
+  weave: { rows: [1, 3], controls: true, weight: 0.65, since: 10 },
 };
 
 export const engineNames = () => Object.keys(engines);

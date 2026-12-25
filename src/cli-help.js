@@ -1,0 +1,109 @@
+import { engines } from './engines.js';
+
+export const families = {
+  surface: 'Color panels, softened edges and divided fields',
+  prompt: 'Fine rules, brackets, beads and joins',
+  ribbon: 'Folded, stepped and joined color bands',
+  skyline: 'Rooflines and tiny city lights',
+  lunar: 'Moon phases, stars and orbital marks',
+  weave: 'Braided lines and woven threads',
+  field: 'Ridges, silhouettes and gradients',
+  tiles: 'Interlocking geometry and prisms',
+  automaton: 'Evolving cellular patterns in blocks and dots',
+  growth: 'Vines, leaves and flowers',
+  plot: 'Waves, pulses and orbits',
+  assembly: 'Independent fragments you can pin and reroll',
+  network: 'Connected circuits with contact points',
+};
+
+export const help = `
+  P R O M P T L Y
+  Design a one-line zsh prompt. Try Space to reroll and ? for controls.
+
+  Start here
+    promptly                         Open the interactive picker in a terminal
+    promptly setup                   Pick and save under your config directory
+    promptly setup --force           Reopen that file and save changes with e
+    promptly gallery --clock         Compare five designs with a clock
+    promptly preview --seed spore    See one design in the current directory
+    promptly doctor                  Check zsh, Unicode and terminal support
+
+  In the picker
+    Space   Roll again       g   Choose from six       m   Cycle engines
+    t       Cycle clocks     w   Widget presets        i   Edit widgets
+    u / U   Undo / redo      e   Save                  q   Quit
+
+  Use it
+    source <(promptly --short)       Try a compact prompt in this zsh session
+    promptly_off                     Restore your previous prompt
+    promptly --out prompt.zsh        Save a fresh design for later
+    source ./prompt.zsh              Activate a saved prompt
+    promptly explore --from prompt.zsh
+                                     Reopen a prompt without executing the file
+    promptly export                  Print sourceable zsh, including in a terminal
+    promptly | pbcopy                Copy source on macOS
+
+  Customize
+    --short                          Just the current folder, without the username
+    --no-user                        Hide the username and keep the path
+    --path-depth N                   Last N path components, 0 for the full path
+    --label TEXT                     Add a short inscription, up to 20 characters
+    --no-info / --info               Hide or restore live text
+    --clock                          Add a 24-hour clock on the right
+    --git                            Show the local Git branch in a checkout
+    --duration                       Time commands that take at least two seconds
+    --widgets LIST                   essentials (default), dev, remote, quiet,
+                                     or a comma-separated list in display order
+                                     status, jobs, git, duration, venv, ssh, root,
+                                     clock, clock12, host, history, level or none
+    --widgets dev --clock            Git, slow commands, Python, jobs, errors, time
+    --widgets remote                 SSH host, root, shell depth, jobs and errors
+
+  Appearance
+    --seed TEXT                      Reproduce a design with the same options
+    --engine NAME                    Choose one family, or auto to mix
+    --height N                       One row by default, more only on request
+    --background dark|light          Tune the palette for the terminal
+    --glyphs unicode|ascii|powerline Choose characters that fit your font
+    --palette NAME                   Use generated colors or a named palette
+    --color-seed TEXT                Change just the colors
+    --weight 0..1                    Adjust how much ink a design uses
+    --complexity 1..10               Change the level of detail
+    --material NAME                  rounded, square, heavy, double, dashed
+    --alphabet NAME                  geometric, punctuation, technical, granular, runic
+    --symmetry none|mirror           Reflect the artwork
+    --spread 0..1                    Set the horizontal extent
+    --fragments 1..12                Target a number of separate pieces
+    --connectivity 0..1              Link eligible neighbors
+    --density 0.15..0.85             Adjust the density of details
+    promptly styles                  Browse engines, palettes and materials
+
+  Preview and save
+    --status N                       Simulate exit code 0–255 in preview or gallery
+    --width N                        Preview width in columns
+    --count N                        Gallery size, 1–24
+    --preview                        Shortcut for the preview command
+    --no-color                       Plain preview or explorer
+    --from FILE                      Start with a saved .json recipe or .zsh prompt
+    --favorites FILE                 Keep explorer favorites across sessions
+    --out FILE                       Save to a specific file
+    --force                          Allow replacing that file
+
+  Recipes
+    promptly inspect                 Write a reloadable JSON recipe
+    promptly inspect --program       Show drawing details and quality checks
+    promptly mutate --from FILE      Vary a recipe while retaining its colors
+    --scope all|structure|ornament    Select which part to vary
+    --variation TEXT                 Give the mutation a repeatable seed
+    --help / --version               Show help or the CLI version
+
+  Piping or redirecting promptly always produces shell code by default.
+  Preview and activation use zsh 5.8+. Startup files are left alone.
+`;
+
+export function engineGuide() {
+  return Object.entries(families).map(([key, description]) => {
+    const [min, max] = engines[key].rows;
+    return `  ${key.padEnd(12)} ${min}–${String(max).padEnd(2)}  ${description}`;
+  }).join('\n');
+}
