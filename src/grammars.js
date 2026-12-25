@@ -1,4 +1,7 @@
 import { Scene, left as l, right as r } from './scene.js';
+import { transit } from './transit.js';
+import { garden, prism, tide } from './systems/etchings.js';
+import { composeRelationsV11 } from './relations-v11.js';
 import { ribbon } from './ribbon.js';
 import { skyline, lunar, weave } from './systems/artists.js';
 import { strand } from './strand.js';
@@ -16,14 +19,14 @@ import { growth } from './systems/growth.js';
 import { plot } from './systems/plot.js';
 
 // Builders for engines that do not use the shared compact role composer.
-export const builders = { network: compose, assembly: assemble, field, tiles, automaton, growth, plot, skyline, lunar, weave };
+export const builders = { network: compose, assembly: assemble, field, tiles, automaton, growth, plot, skyline, lunar, weave, transit, garden, prism, tide };
 
 // Compact engines share the role composer; larger engines build their own art.
 export function build(config) {
   if (config.engine === 'ribbon') return ribbon(config);
   if (config.version >= 9 && config.height < engines[config.engine].legacyMin) return strand(config);
   if (!engines[config.engine].compact) return builders[config.engine](config);
-  const composer = { 6: composeRelations, 7: composeRelationsV7, 8: composeRelationsV8, 9: composeRelationsV9, 10: composeRelationsV9 };
+  const composer = { 6: composeRelations, 7: composeRelationsV7, 8: composeRelationsV8, 9: composeRelationsV9, 10: composeRelationsV9, 11: composeRelationsV11 };
   return composer[config.version](config);
 }
 

@@ -11,10 +11,10 @@ import { withRoleBand } from './role-band.js';
 import { generateColors, promptColors, bookmarkColors } from './chromatic.js';
 import { engines, pickEngine, footprint, rowRange } from './engines.js';
 
-export const LATEST = 10;
+export const LATEST = 11;
 // Saved recipes from these versions still load with their exact appearance.
 // Exports from versions 1–5 remain standalone .zsh files and keep working.
-export const SUPPORTED = [6, 7, 8, 9, LATEST];
+export const SUPPORTED = [6, 7, 8, 9, 10, LATEST];
 const RETIRED = 'Recipes from version 1–5 (Promptly 0.5 and earlier) can no longer be loaded; their exported .zsh files still work.';
 const COMPONENT_SEEDS = ['artSeed', 'layoutSeed', 'roleSeed', 'motifSeed', 'interactionSeed'];
 const SPATIAL = ['spread', 'fragments', 'connectivity'];
@@ -36,7 +36,7 @@ export function resolveFootprint(options, seed, version = options.version ?? LAT
   }
   // Low complexity does not exclude a large footprint, and high complexity does
   // not force one: the row budget has its own stream.
-  const height = Number(options.height ?? random(seed, 'trait:auto-height').pick(footprint(engine, version)));
+  const height = Number(options.height ?? (version >= 9 ? 1 : random(seed, 'trait:auto-height').pick(footprint(engine, version))));
   const [minHeight, maxHeight] = rowRange(engine, version);
   if (!Number.isInteger(height) || height < minHeight || height > maxHeight) throw new Error(`Height must be an integer from ${minHeight} to ${maxHeight} for ${engine}.`);
   return { engine, height };

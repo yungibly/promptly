@@ -242,6 +242,16 @@ try {
   snapshot('developer');
   submit('print -r -- "STATUS:$?"');
   check(state().text.includes('\nSTATUS:1\n') && !lastLine().includes('exit 1'), 'context hooks lost status or kept stale failure');
+  writeFileSync(resolve(demo, '.node-version'), '22.13.1\n');
+  writeFileSync(resolve(demo, '.git/MERGE_HEAD'), 'merge\n');
+  const workbench = createDesign({ seed: 'platform', engine: 'transit', user: false, pathDepth: 1, widgets: 'workbench' });
+  writeFileSync(resolve(output, 'workbench.zsh'), compile(workbench));
+  submit(`source ${quoteZsh(resolve(output, 'workbench.zsh'))}; clear`);
+  submit('false | true');
+  check(/pipe 1\|0  git main  merge  node 22\.13\.1  py studio/.test(lastLine()), 'lost failed pipeline stage or workbench context');
+  snapshot('workbench');
+  submit('true');
+  check(!lastLine().includes('pipe ') && lastLine().includes('git main'), 'failed pipeline stage persisted');
   submit(`unset VIRTUAL_ENV; cd ${quoteZsh(root)}; promptly_off; print -r -- "HOOKS:\${(j:,:)precmd_functions}/\${(j:,:)preexec_functions}"`);
   check(state().text.includes('\nHOOKS:promptly_test_hook/\n'), 'context hooks leaked or removed another hook');
   console.log('PASS Git, Python, duration, error status and additive hook cleanup');

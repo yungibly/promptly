@@ -196,7 +196,7 @@ test('the key guide scrolls, closes and leaves the design and export destination
   assert.match(tty.screen.output, /Keyboard guide/);
   tty.input.write('\x1b[6~\x1b[6~');
   assert.match(tty.screen.output, /Scroll a tall preview/);
-  tty.input.emit('keypress', '\x1b', { name: 'escape' });
+  tty.input.emit('keypress', '\x1b', { name: 'escape', meta: true });
   const last = tty.screen.output.slice(tty.screen.output.lastIndexOf('\x1b[H'));
   assert.doesNotMatch(last, /Keyboard guide/);
   assert.match(last, /prompt\.zsh/);
@@ -225,6 +225,44 @@ test('gallery selection by number or arrow is reversible and previews the export
     tty.input.write('Ue');
     assert.equal((await pending).source, compile(choices[7]));
   }
+});
+
+test('the browser header follows the highlighted style and palette before applying either', async () => {
+  const tty = terminal(), design = createDesign({ seed: 'browser', colorSeed: 'original' });
+  const pending = runExplorer({ ...tty, design, render: (d) => d.colors.slice(2, 5).join(' ') + '\n' });
+  const screen = () => tty.screen.output.slice(tty.screen.output.lastIndexOf('\x1b[H'));
+  const swatches = () => [...screen().split('\r\n')[0].matchAll(/\x1b\[48;2;(\d+;\d+;\d+)m  /g)]
+    .map(([, rgb]) => '#' + rgb.split(';').map((n) => Number(n).toString(16).padStart(2, '0')).join(''));
+  for (const [keys, tab] of [['a\x1b[B', 'styles'], ['\t\x1b[B', 'colors']]) {
+    tty.input.write(keys);
+    assert.ok(screen().includes('Browse ' + tab));
+    const selected = screen().split('\r\n').find((line) => line.includes('> '));
+    assert.notDeepEqual(swatches(), design.colors.slice(2, 5));
+    assert.deepEqual(swatches(), selected.match(/#[0-9a-f]{6}/g));
+  }
+  tty.input.emit('keypress', '\x1b', { name: 'escape', meta: true });
+  assert.deepEqual(swatches(), design.colors.slice(2, 5));
+  tty.input.write('e');
+  assert.equal((await pending).source, compile(design));
+});
+
+test('Enter on the active style or palette does not advertise an undo edit', async () => {
+  const tty = terminal(), design = createDesign({ seed: 'reselect' });
+  const pending = runExplorer({ ...tty, design, color: false });
+  const screen = () => tty.screen.output.slice(tty.screen.output.lastIndexOf('\x1b[H'));
+  for (const keys of ['a\r', 'a\t\r']) {
+    tty.input.write(keys);
+    assert.match(screen(), /Already selected\./);
+    assert.doesNotMatch(screen(), /u to undo/);
+  }
+  tty.input.write('u');
+  assert.match(screen(), /Nothing to undo\./);
+  tty.input.write('a\t\x1b[B\r');
+  assert.match(screen(), /Selection applied\. u to undo\./);
+  tty.input.write('a\t\r');
+  assert.match(screen(), /Already selected\./);
+  tty.input.write('ue');
+  assert.equal((await pending).source, compile(design));
 });
 
 test('picker keys update the current recipe and expose the new settings on screen', async () => {
@@ -279,7 +317,7 @@ test('Esc cancels a widget draft without changing the saved prompt or leaving th
   const tty = terminal(), design = createDesign({ seed: 'cancel-widgets' });
   const pending = runExplorer({ ...tty, design });
   tty.input.write('i ');
-  tty.input.emit('keypress', '\x1b', { name: 'escape' });
+  tty.input.emit('keypress', '\x1b', { name: 'escape', meta: true });
   assert.equal(tty.input.isRaw, true);
   tty.input.write('e');
   assert.equal((await pending).source, compile(design));

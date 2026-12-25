@@ -2,8 +2,8 @@
 
 Promptly generates one-line zsh prompts. Every new automatic roll, gallery
 specimen and free reroll must use exactly one row, including in a split pane.
-Keep all thirteen procedural families available on that row. Preserve the larger
-forms for explicit `--height` requests and older recipes. Versions 6–9 must
+Keep all eighteen procedural families available on that row. Preserve the larger
+forms for explicit `--height` requests and older recipes. Versions 6–10 must
 retain their exact exports. Complexity adds detail independently of height.
 
 Keep the username and directory readable, let shorter paths release space
@@ -19,8 +19,8 @@ optional information such as jobs or the clock.
 - Use width-relative anchors, curated one-cell glyphs, and a reserved input anchor.
 - Do not implement decoration with cursor movement escape sequences. ZLE owns editing.
 - Preserve other hooks; source twice and disable should be safe. Do not edit user rc files.
-- The default and clock presets stay hook-free. Only the optional Git, duration
-  and Python widgets need zsh hooks. Keep environment values and branch names
+- The default and clock presets stay hook-free. Include zsh hooks only for
+  requested context widgets. Keep environment values and branch names
   out of executable expressions. A pipe must receive only the exported code.
 - Reopening a .zsh export reads its recipe header as JSON. Never source a file
   to import it. Preserve hidden fields, glyph choices and labels across rerolls.

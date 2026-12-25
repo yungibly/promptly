@@ -75,6 +75,10 @@ export function testExplorer({ tui, state, check, eventually, snapshot, output }
   console.log('PASS terminal default, first save, quit without saving, config setup and re-edit');
   submit(`${packaged ? './dist/promptly' : 'node bin/promptly.js'} explore --seed export-stdout > ${quoteZsh(file('stdout.zsh'))}`);
   waitText('seed export-stdout |');
+  key('a'); waitText('Browse styles'); snapshot('explorer-styles');
+  key('Tab'); waitText('Browse colors');
+  key('Down', 'Enter'); waitText('Selection applied.');
+  key('u'); waitText('Restored previous prompt.');
   key('?'); waitText('Keyboard guide'); key('?');
   key('g'); waitText('Choose a prompt'); snapshot('explorer-choices');
   key('2'); waitText('Prompt selected.');

@@ -1,4 +1,5 @@
-import { createDesign, resolveFootprint } from './design.js';
+import { createDesign, resolveFootprint, LATEST } from './design.js';
+import { engines } from './engines.js';
 import { coverage, quadrants, measure } from './measure.js';
 import { scoreTolerance, scoreViews } from './quality.js';
 
@@ -103,6 +104,55 @@ function geometry([home, project, deep]) {
 
 export const signature = (input) => geometry(measure(input));
 
+const retention = 0.6;
+const sampleWindow = 256;
+const quota = (count, families) => Math.max(3, Math.ceil(count * 8 / families));
+
+// The table tells us when to stop looking. Every candidate still has to
+// draw its own family from the normal sampler so its seed works on its own.
+function eligibleFamilies(config) {
+  const version = config.version ?? LATEST;
+  if (version >= 9 && (config.engine ?? 'auto') !== 'auto') return [config.engine];
+  if (version < 11) return []; // Preserve the original 256 draws and tall quota.
+  const height = Number(config.height ?? 1);
+  const spatial = ['spread', 'fragments', 'connectivity'].some((key) => config[key] !== undefined);
+  return Object.keys(engines).filter((name) => {
+    const { since, controls, weight, rows: [min, max] } = engines[name];
+    return since <= version && weight > 0 && height >= min && height <= max && (!spatial || controls);
+  });
+}
+
+function sample(config, count) {
+  const names = eligibleFamilies(config);
+  const buckets = new Map(), pending = new Set(names);
+  const families = names.length;
+  const target = families ? quota(count, families) : Infinity;
+  // Retaining ceil(n * retention) designs must leave at least one per
+  // complete round. An isolated late arrival gets a small quality pool.
+  const rounds = families ? Math.max(1, Math.floor(count / families)) : 1;
+  const minimum = Math.floor((rounds - 1) / retention) + 1;
+  const base = String(config.seed ?? 'gallery');
+  const single = families === 1 ? { engine: names[0], height: Number(config.height ?? 1) } : null;
+  let tall = 0, draws = 0, full = 0;
+  // Keep the original first 256 candidates. Stop sooner when all buckets
+  // are full, and only extend the search for genuinely missing families.
+  while (draws < 4096 && (draws < sampleWindow || pending.size)) {
+    const suffix = '/' + ++draws;
+    const seed = base.slice(0, 256 - suffix.length) + suffix;
+    const { engine, height } = single ?? resolveFootprint(config, seed);
+    if (height > 3) tall++;
+    if (draws > sampleWindow && !pending.has(engine)) continue;
+    if (!buckets.has(engine)) buckets.set(engine, []);
+    const seeds = buckets.get(engine);
+    if (seeds.length >= target) continue;
+    seeds.push(seed);
+    if (seeds.length >= (draws <= sampleWindow ? minimum : Math.max(minimum, 3))) pending.delete(engine);
+    if (seeds.length === target) full++;
+    if (families && full === families) break;
+  }
+  return { buckets, tallQuota: Math.round(count * tall / draws) };
+}
+
 function candidates(options, count) {
   // A saved recipe carries pinned component seeds. As with --from + --seed,
   // a new master seed asks for new geometry without changing other controls.
@@ -112,19 +162,8 @@ function candidates(options, count) {
   }
   // Sample cheap footprints first. Give infrequent engines enough attempts
   // to compete on quality, keeping drawing work near eight designs per slot.
-  const buckets = new Map();
-  const size = 256;
-  const base = String(options.seed ?? 'gallery');
-  let tall = 0;
-  for (let i = 1; i <= size; i++) {
-    const suffix = '/' + i;
-    const seed = base.slice(0, 256 - suffix.length) + suffix;
-    const { engine, height } = resolveFootprint(config, seed);
-    if (height > 3) tall++;
-    if (!buckets.has(engine)) buckets.set(engine, []);
-    buckets.get(engine).push(seed);
-  }
-  const perEngine = Math.max(3, Math.ceil(count * 8 / buckets.size));
+  const { buckets, tallQuota } = sample(config, count);
+  const perEngine = quota(count, buckets.size);
   const pool = [];
   for (const seeds of buckets.values()) {
     const group = seeds.slice(0, perEngine).map((seed) => {
@@ -137,11 +176,11 @@ function candidates(options, count) {
       const peers = group.filter(({ design }) => (design.height > 3) === tall);
       if (!peers.length) continue;
       peers.sort((a, b) => b.score - a.score);
-      const cutoff = peers[Math.ceil(peers.length * 0.6) - 1].score - scoreTolerance;
+      const cutoff = peers[Math.ceil(peers.length * retention) - 1].score - scoreTolerance;
       pool.push(...peers.filter((item) => item.score >= cutoff));
     }
   }
-  return { pool, tallQuota: Math.round(count * tall / size) };
+  return { pool, tallQuota };
 }
 
 const distance = (a, b) => Math.sqrt(a.reduce((sum, n, i) => sum + (n - b[i]) ** 2, 0));

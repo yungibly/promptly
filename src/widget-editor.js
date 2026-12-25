@@ -1,4 +1,4 @@
-import { widgets } from './widgets.js';
+import { widgetsFor, isClock } from './widgets.js';
 
 const descriptions = {
   status: 'Exit code on failure',
@@ -13,15 +13,25 @@ const descriptions = {
   venv: 'Active Python environment',
   ssh: 'Host during SSH sessions',
   root: 'When running as root',
+  operation: 'Git rebase, merge or pick',
+  project: 'Nearest project folder',
+  runtime: 'Language or pinned version',
+  env: 'Inside direnv or Nix',
+  container: 'Container session',
+  write: 'Read-only directory',
+  pipeline: 'Failed pipeline stages',
+  date: 'Local date, month and day',
+  seconds: 'Time including seconds',
 };
 
 // Navigation follows a stable list. Reordering changes only the right side
 // of the prompt. Keep all changes local until the user presses Enter.
 export function editWidgets(draft, key) {
+  const widgets = widgetsFor(draft.version);
   const { index, active } = draft;
   if (key === 'up' || key === 'down') {
     const step = key === 'down' ? 1 : -1;
-    return { active, index: (index + step + widgets.length) % widgets.length };
+    return { ...draft, index: (index + step + widgets.length) % widgets.length };
   }
   const name = widgets[index];
   const order = active.indexOf(name);
@@ -30,7 +40,7 @@ export function editWidgets(draft, key) {
     if (order >= 0) next.splice(order, 1);
     else {
       // Switching clock format keeps the clock in its existing position.
-      const clock = name.startsWith('clock') ? active.findIndex((v) => v.startsWith('clock')) : -1;
+      const clock = isClock(name) ? active.findIndex(isClock) : -1;
       if (clock < 0) next.push(name);
       else next[clock] = name;
     }
@@ -39,10 +49,11 @@ export function editWidgets(draft, key) {
     if (order < 0 || to < 0 || to >= next.length) return draft;
     [next[order], next[to]] = [next[to], next[order]];
   } else return draft;
-  return { index, active: next };
+  return { ...draft, active: next };
 }
 
-export function widgetFrame({ index, active }, rows, width, ui) {
+export function widgetFrame({ index, active, version }, rows, width, ui) {
+  const widgets = widgetsFor(version);
   const { title, line, divider, bindings, key, quiet, page } = ui;
   const capacity = Math.min(widgets.length, rows - 7);
   const start = Math.max(0, Math.min(index - Math.floor(capacity / 2), widgets.length - capacity));

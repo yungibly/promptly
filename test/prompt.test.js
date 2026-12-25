@@ -10,7 +10,7 @@ import { engines as table } from '../src/engines.js';
 
 test('automatic sampling retains all procedural engines and freezes the resolved recipe', () => {
   const counts = Object.fromEntries(Object.keys(table).map((engine) => [engine, 0])), heights = new Set();
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 240; i++) {
     const design = createDesign({ seed: `all-possibilities/${i}`, complexity: 8 });
     counts[design.engine]++;
     heights.add(design.height);
@@ -22,7 +22,7 @@ test('automatic sampling retains all procedural engines and freezes the resolved
   // Every family stays reachable, including the original systems.
   for (const count of Object.values(counts)) assert.ok(count >= 3);
   const fresh = Object.keys(table).filter((engine) => table[engine].since === 8).reduce((sum, engine) => sum + counts[engine], 0);
-  assert.ok(fresh > 30 && fresh < 65, `version-8 systems sampled ${fresh} of 120`);
+  assert.ok(fresh > 45 && fresh < 90, `version-8 systems sampled ${fresh} of 240`);
   assert.deepEqual([...heights], [1]);
   assert.equal(table[createDesign({ seed: 'single', height: 1 }).engine].rows[0], 1);
   for (let i = 0; i < 20; i++) {

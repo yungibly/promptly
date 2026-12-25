@@ -1,0 +1,470 @@
+[
+  {
+    "options": {
+      "version": 10,
+      "engine": "surface",
+      "glyphs": "unicode",
+      "seed": "v10/surface/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "a19cab051d1e2ec9a3279f29690a8333aa6ba49fb72557b75841ab8a8e5d4d2e",
+    "composition": "0941740fc38471e99eb982b095a0766403214ceae9762a5b05a4c088510f2718"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "surface",
+      "glyphs": "ascii",
+      "seed": "v10/surface/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "53605a0878c61e0d969cfd140928434f31adc8f9efb86a9310f1acbfe6f52d9c",
+    "composition": "b6d5ec2739067665c53a9f7ddfd80596f36cdb6fdac13d20b4cfb4ecd55ef427"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "surface",
+      "glyphs": "powerline",
+      "seed": "v10/surface/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "4c4d0ff155e23c617798935ed758fff1ef837a4ae00dc2b33bede43f587c8a49",
+    "composition": "5dfffe5aad717f4afca962f5b48f3d6d95d0366c1a5ffe3de4e6303d4a420bca"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "prompt",
+      "glyphs": "unicode",
+      "seed": "v10/prompt/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "eaadaa56a3bc9275d8bb78314a09c19ff94ac2bde508298ec9cee4c9deb832a6",
+    "composition": "d622fa8c39f528588d924b3fd98f11dbc3cd4771575c7139717b5412a85e4f56"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "prompt",
+      "glyphs": "ascii",
+      "seed": "v10/prompt/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "c6cea02602e869a17761742c13bfe5ba384136ea2e987e61a7a5edc7705d4d67",
+    "composition": "2be0233372c9d97fd12ea911f6b72483b34901ac587e9eb2ca673957fee3bc6d"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "prompt",
+      "glyphs": "powerline",
+      "seed": "v10/prompt/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "a786976d3db3c578a0a9ef3144ea953cb7caf70b0e45f802f933af0cf45a4908",
+    "composition": "7b827c61f580bb4ab7864ee612cb079f6b3cec50fb7411b153fd50a650224480"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "assembly",
+      "glyphs": "unicode",
+      "seed": "v10/assembly/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "20593e048fba52f6d1bc894a266c878c50c8e07afcdde827206265929479b56f",
+    "composition": "5319a9c67aac38b9e1cc1865b5a4e835d2a899c1255e84eb8d15140c03811d43"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "assembly",
+      "glyphs": "ascii",
+      "seed": "v10/assembly/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "c35b8fa201dfdebf6c48bb5847e96be566542d8ef76dc6b8b04c42090eafa496",
+    "composition": "790c70e93c9254e18fc301a957865c460cb07cbfabb252bfb51364ea577bdcb7"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "assembly",
+      "glyphs": "powerline",
+      "seed": "v10/assembly/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "794190c24f47a270c45aa74efa8ba7f453779200560da9b5d4eee4176d00ec23",
+    "composition": "83f1c9d5a17e565e8d8f1183f7c89c3d0ef5c7510ff571d00db33806d92c78ec"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "network",
+      "glyphs": "unicode",
+      "seed": "v10/network/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "53b12748036f229dec1cc2033004b4dd1b848a5a59c5efd42c63dafa059ad4b4",
+    "composition": "a115de4771a7241ce89c1e29122a42946e5820df69782a42eb16081061213251"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "network",
+      "glyphs": "ascii",
+      "seed": "v10/network/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "c48b31606d28a7ad36934ebbf45f28041ba15bd17ba01da538fcb5d4ef1df6e8",
+    "composition": "3b1b3e8b36a7ede1eb89dcbec62ebf960de9ccb6c6e91ea0e3740eb79d2f0c63"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "network",
+      "glyphs": "powerline",
+      "seed": "v10/network/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "9449ba566dcb525123bc0cd038ef990706a438093db84a95d855cc8eb9014c4c",
+    "composition": "147a6845d3a366f369f8abe7cbf4be00cf0dfaa31ba3fe06d8998745fcf8ff98"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "field",
+      "glyphs": "unicode",
+      "seed": "v10/field/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "84dc3018c44daf010c2ed358cede6a66b1a87e4be1015fabd9eb7e4145741057",
+    "composition": "5fc9f20ecc0d8d1e6f358d927f5897d734458328490e37407c6104ed4cd6e43a"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "field",
+      "glyphs": "ascii",
+      "seed": "v10/field/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "74d23a7587024173a45a0bda862d46d7887c1edc64000270e3f74f8619ca534d",
+    "composition": "ec5c5fade183b468d19af1cc4a4da33ddb177e41b991db6181d8b8b27a01b158"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "field",
+      "glyphs": "powerline",
+      "seed": "v10/field/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "3cd1473ad58c6eb6200b83679456426c0fa6b0cf3c8e38250a5bc0dd4abc3236",
+    "composition": "c063fc518640cca3df9a91963c6627ba7b09d38bb0cf4b3a29e5c9fd1bd02edb"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "tiles",
+      "glyphs": "unicode",
+      "seed": "v10/tiles/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "af30974c09c78b96ddf1c8f3851ed36d86bdd080a486b7ce874e6c7e35e70308",
+    "composition": "3562e9660bdd508e017d4a1db312a3502eaf0f26f2bd9dee8c7b728695a4cf21"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "tiles",
+      "glyphs": "ascii",
+      "seed": "v10/tiles/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "7d50306db39188198696aa84948c31e2d91820663c8721ae907eac80c4cd4080",
+    "composition": "62a11556172229a3ccd1e2baa052a179acce8d7bc58a4f78d2cf06af9eaa5a9d"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "tiles",
+      "glyphs": "powerline",
+      "seed": "v10/tiles/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "7e787a0da852ca20a69cd1848f8d12005a489068144829c4e927ae4c9cb6d59c",
+    "composition": "8620cd98d82b6e61914f30913b4f13028bf09da0e3d8babe238ebce29f3567f0"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "automaton",
+      "glyphs": "unicode",
+      "seed": "v10/automaton/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "c4e457329f75d77d97f4f163cd5664fc0bab63b757caec597453dabe0e9ecb03",
+    "composition": "691d6b3cc5e7f5671fbbbb2e311a297cf35b8308b2f87f5115d506475b4166b7"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "automaton",
+      "glyphs": "ascii",
+      "seed": "v10/automaton/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "d1d053c8d3d3a2363fb7b3304aa4a13513796755b3dbd5901b4f09749f6e2526",
+    "composition": "0aadbf0c2d807e4b13fced0c09484a67da08fd8eb4e40ebe6f3d5ba2a65988fb"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "automaton",
+      "glyphs": "powerline",
+      "seed": "v10/automaton/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "45fa5daf01d758a0e037af6e4105104b38a036eaa04cba0c8d36ce046f8dd9fe",
+    "composition": "9176f51e54ad0aa1720bbb0040065c6d597e67ffd52562b28205e54d482f8509"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "growth",
+      "glyphs": "unicode",
+      "seed": "v10/growth/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "61297dae636c46e8d691787bc7c91d633c2e92c20f82d2067dee21fc62ab1c98",
+    "composition": "a8edd63e8cd9cc51c0d177952ed8ff021422f59c5fbda75c53ed0b1a128fc745"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "growth",
+      "glyphs": "ascii",
+      "seed": "v10/growth/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "a73a5b70cc8355d8b67042a5d3bf5bc099ff25f244cc9b591d043ae98e0fd819",
+    "composition": "54edfb9ae761229ee26bbc49810d5f17c166911690067c535cbfdb986fb89beb"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "growth",
+      "glyphs": "powerline",
+      "seed": "v10/growth/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "091be896dc417fbabd2985731932b9464507228ef68020d567447c51399f56e7",
+    "composition": "ce3861e78a2cbb5010ced1acc76f2560c6a355594a10ec813686e19d9d8fe7d2"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "plot",
+      "glyphs": "unicode",
+      "seed": "v10/plot/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "9bbd245ee9c97c63a81c4187ab682916c8743fcd65fb0a2b726f69ccb45b6c96",
+    "composition": "5bf0c8c6cec4e03b445b55406ee107472386627b2ff0e7bb211b000001fb969c"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "plot",
+      "glyphs": "ascii",
+      "seed": "v10/plot/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "bfec2bfefa10cb08e3976cf71ace5ab4d87e9f4c1b99f72aeb5a99c4af62b4db",
+    "composition": "2ddda5995ca9b00356314fb7329f6cd75bb105546bd8e942592a09ae20312dc7"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "plot",
+      "glyphs": "powerline",
+      "seed": "v10/plot/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "328a3584f423086f7b4f6ea6413ddeda15059fe621e40bd21bc6b3e4d787e818",
+    "composition": "f156cc9a8696b6de13f2be9eb04b8d3f55b5d0ff15079a9565dfbff61ab19212"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "ribbon",
+      "glyphs": "unicode",
+      "seed": "v10/ribbon/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "edd8e11cd103684d05ba56959f2378a7ba143da3a30a0b23dbf923d0f2eae58b",
+    "composition": "d1b2dba042144523db963429fa301535942e495836a5e7c886e778ad767e196e"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "ribbon",
+      "glyphs": "ascii",
+      "seed": "v10/ribbon/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "fc98e07010e19a56c8dbab2c0e65aa3ee91b1703fe0dbd5559306e5920f2d22d",
+    "composition": "119aad761ad3142dfd3d23fc4e16e4d2f212aca0616c17bb70dee5081b7fdf68"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "ribbon",
+      "glyphs": "powerline",
+      "seed": "v10/ribbon/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "74bb87411d7aa56fe4cf37c17ccb13b3815097263d7ab68424b7857bf5e2d973",
+    "composition": "8a248491deefde17ed6049165d328380d0287f77219beb5db32f54eb1b6ff15d"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "skyline",
+      "glyphs": "unicode",
+      "seed": "v10/skyline/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "917fa5df867d91253d892c62f48ea05d8395d6f9c1a1c16027e880118b6271b4",
+    "composition": "280f285ef68e731128875c7a1f918ec44a83643e351a31a7c39e7b4d404b0d35"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "skyline",
+      "glyphs": "ascii",
+      "seed": "v10/skyline/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "83ddb67e89475f1090af0329ba7548674ac7d551821d9f46aeaacedf20c95c7d",
+    "composition": "b4860fa4c1fd65e0a74b9c55edb76b601b8ba1df28c283c2e9b4d2d1c677d1aa"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "skyline",
+      "glyphs": "powerline",
+      "seed": "v10/skyline/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "b5e1cf93c98d67708d13a430b4caa3aa62ae90530c4803bbfdd014891ddda40a",
+    "composition": "369d375d71aa469a36fbedd7f1505bc5e56fdb63b598377b4995dc617416bc52"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "lunar",
+      "glyphs": "unicode",
+      "seed": "v10/lunar/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "4706d1461bab205de374baa190aac36b0d7957178e92e89c2e32ce3b7e9e392b",
+    "composition": "303a42af04104b11d06e2c43082af7f52fba94d94aa997bae5500ed0f03ca477"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "lunar",
+      "glyphs": "ascii",
+      "seed": "v10/lunar/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "acab5d74a91942b0250edc46084fd352e36ea222ebbc9ff7a8e75cffd9d81a06",
+    "composition": "c983b25f28db516e4653b1d17c0d5919b2f3d6b1c28c74ba1f387830143e15ba"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "lunar",
+      "glyphs": "powerline",
+      "seed": "v10/lunar/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "bc777bc305cdca6c1a1b1c1f03bf25b93f103a38a2e7be043d910788a6817b9b",
+    "composition": "48eb7db5e9f40bd7bbe88986ee5505f72ac0960e6caf638fe2caead32cc2c9df"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "weave",
+      "glyphs": "unicode",
+      "seed": "v10/weave/0",
+      "height": 1,
+      "widgets": "dev"
+    },
+    "source": "ee66617b96e5522fd5ac45740a211fc77f1126ca7a8fae80890b80585c09b334",
+    "composition": "cd3282caa1c8126a94ce45b99d8b78be1c31f7c70171df109a1dfcf8693ab243"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "weave",
+      "glyphs": "ascii",
+      "seed": "v10/weave/1",
+      "height": 1,
+      "widgets": "remote"
+    },
+    "source": "aedc0ab2239890ac6d3d7ccd34b681f5b90bf8f6907fc5a5218827a155e1ef50",
+    "composition": "02e35d73d7174bb1a55461177757757c56a62af8f0d496b600c5607b8f2adca1"
+  },
+  {
+    "options": {
+      "version": 10,
+      "engine": "weave",
+      "glyphs": "powerline",
+      "seed": "v10/weave/2",
+      "height": 2,
+      "widgets": "status,clock"
+    },
+    "source": "eef76753cae54b6deda718267916e949e55b5d13d6a7a15dd1e27749922136c4",
+    "composition": "04164579481bac5ead94b9539016d7282627885990512cae1d336aef08361e74"
+  }
+]

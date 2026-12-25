@@ -6,9 +6,11 @@ import { basename, dirname, resolve, sep } from 'node:path';
 import { editWidgets, widgetFrame } from './widget-editor.js';
 import { randomUUID } from 'node:crypto';
 import { compile } from './compile.js';
-import { preview } from './preview.js';
+import { preview, previewBatch } from './preview.js';
 import { fromRecipe } from './design.js';
-import { createExplorerState, explorerAction, explorerChoices, explorerFragments, explorerPreset } from './exploration.js';
+import { appearance, createExplorerState, explorerAction, explorerChoices, explorerFragments, explorerPreset } from './exploration.js';
+import { families } from './cli-help.js';
+import { palettes } from './palettes.js';
 import { fragmentAnchor } from './assembly.js';
 
 const enterScreen = '\x1b[?1049h\x1b[?25l';
@@ -99,14 +101,14 @@ function studio(design, width, color) {
   const picture = (row) => '  ' + (color ? row.replaceAll('\x1b[0m', reset)
     .replaceAll('\x1b[49m', paper).replaceAll('\x1b[39m', ink) : row);
   const page = (lines) => color ? reset + lines.join(reset + '\x1b[K\r\n') + reset + '\x1b[J\x1b[0m' : lines.join('\r\n');
-  function title(heading) {
+  function title(heading, colors = design.colors) {
     const brand = color ? `\x1b[1;38;2;${bg};48;2;${accent}m PROMPTLY ${reset}` : ' PROMPTLY ';
     const room = width - 12;
     const label = fit(heading, room);
     let result = '  ' + brand + '  ' + label;
     if (color && room - label.length >= 8) {
       result += ' '.repeat(room - label.length - 6);
-      for (const hex of design.colors.slice(2, 5)) {
+      for (const hex of colors.slice(2, 5)) {
         const rgb = hex.slice(1).match(/../g).map((value) => parseInt(value, 16)).join(';');
         result += `\x1b[48;2;${rgb}m  `;
       }
@@ -122,6 +124,7 @@ function helpFrame(view, rows, ui, version) {
   const guide = [
     ['Space or r', 'Reroll with the current pins'],
     ['g', 'Choose from six one-line prompts'],
+    ...(version >= 11 ? [['a', 'Browse styles and palettes']] : []),
     ...(version >= 10 ? [['i', 'Edit widgets and their order']] : []),
     ['m / M', 'Next / previous engine or auto'],
     ['u / U', 'Undo / redo a design change'],
@@ -150,17 +153,49 @@ function helpFrame(view, rows, ui, version) {
   return { text: page(lines), previewRows: guide.length, visibleRows: capacity };
 }
 
+function appearanceRows(rows, width) {
+  return Math.floor((rows - 7) / (width < 58 ? 2 : 1));
+}
+
+function appearanceFrame({ names, choices, index, palette, fixedTab }, ui, width, rows, color, render) {
+  const { title, line, divider, key, picture, page, quiet } = ui;
+  const capacity = appearanceRows(rows, width);
+  const start = Math.max(0, Math.min(index - Math.floor(capacity / 2), names.length - capacity));
+  const narrow = width < 58;
+  const visible = choices.slice(start, start + capacity).map((choice) => choice.current);
+  const settings = { width: width - (narrow ? 2 : 16), color, leftOnly: true };
+  const samples = render.batch?.(visible, settings) ?? visible.map((design) => render(design, settings));
+  const name = names[index];
+  const detail = palette ? palettes[name]?.description ?? 'Generated colors. Space for another palette.'
+    : families[name] ?? 'Mix all eligible families on reroll';
+  const heading = `Browse ${palette ? 'colors' : 'styles'}   /   ${index + 1} of ${names.length}`;
+  const lines = [title(heading, choices[index].current.colors), line(detail, quiet), divider];
+  for (const [i, sample] of samples.entries()) {
+    const selected = start + i === index;
+    const label = (selected ? '> ' : '  ') + names[start + i].padEnd(12);
+    const prefix = '  ' + (selected ? key(label) : label);
+    const art = picture(sample.split('\n')[0]);
+    if (narrow) lines.push(prefix, '  ' + art);
+    else lines.push(prefix + art);
+  }
+  const tab = fixedTab ? '' : palette ? '   Tab styles' : '   Tab colors';
+  lines.push(divider, line('Up/Down select   PgUp/Dn jump' + tab), line('Space shuffle   Enter apply   Esc back', quiet));
+  return { text: page(lines), previewRows: names.length, visibleRows: capacity };
+}
+
 function choicesFrame(view, ui, width, rows, color, render) {
   const { title, divider, line, key, picture, page, quiet } = ui;
   const lines = [title('Choose a prompt'), divider];
   const roomy = rows >= 18;
   const gap = rows >= 23;
+  const settings = { width: width - 4, color };
+  const previews = render.batch?.(view.choices.map((choice) => choice.current), settings);
   for (const [index, choice] of view.choices.entries()) {
     const selected = index === view.choiceIndex;
     const count = (selected ? '> ' : '  ') + (index + 1) + ' ';
     const prefix = selected ? key(count) : count;
     const design = choice.current;
-    const art = render(design, { width: width - 4, color }).split('\n')[0];
+    const art = (previews?.[index] ?? render(design, settings)).split('\n')[0];
     if (roomy) {
       if (gap && index) lines.push('');
       lines.push('  ' + prefix + (selected ? key(design.engine) : design.engine));
@@ -172,7 +207,7 @@ function choicesFrame(view, ui, width, rows, color, render) {
 }
 
 const pathLabel = (design) => design.pathDepth ? `last ${design.pathDepth}` : 'full';
-const clockLabel = (design) => design.widgets.includes('clock12') ? '12h' : design.widgets.includes('clock') ? '24h' : 'off';
+const clockLabel = (design) => design.widgets.includes('clock12') ? '12h' : design.widgets.includes('seconds') ? 'sec' : design.widgets.includes('clock') ? '24h' : 'off';
 
 function destination(out, width) {
   if (!out) return 'e exports the current prompt to stdout';
@@ -199,6 +234,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   const ui = studio(displayed, width, color);
   if (view.help) return helpFrame(view, rows, ui, state.current.version);
   if (view.widgetDraft) return widgetFrame(view.widgetDraft, rows, width, ui);
+  if (view.appearance) return appearanceFrame(view.appearance, ui, width, rows, color, render);
   if (view.choices) return choicesFrame(view, ui, width, rows, color, render);
   const { line, title, divider, bindings, quiet, accent, picture, page } = ui;
   const pieces = explorerFragments(state.current);
@@ -223,7 +259,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
     }
     if (displayed.version >= 9 && columns >= 79 && rows >= 18) {
       footer.push(bindings([
-        ...(displayed.height === 1 ? [['m', 'engine']] : []),
+        ...(displayed.height === 1 ? [displayed.version >= 11 ? ['a', 'styles'] : ['m', 'engine']] : []),
         ['b', displayed.background],
         ...(displayed.info ? [['n', 'name ' + (displayed.user ? 'on' : 'off')], ['d', 'path ' + pathLabel(displayed)]] : []),
         ['t', 'clock ' + clockLabel(displayed)], ['w', explorerPreset(displayed)],
@@ -234,7 +270,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   const primary = [['Space', 'reroll'], ['e', out ? 'save' : 'export'], ['?', 'keys'], ['q', 'quit']];
   const gallery = state.current.version >= 9 && state.current.height === 1;
   if (columns >= 79) primary.splice(1, 0, gallery ? ['g', 'gallery'] : ['m', 'engine'], ['u', 'undo'], ['f', 'favorite']);
-  else if (columns >= 62) primary.splice(1, 0, ['m', 'engine'], ['u', 'undo']);
+  else if (columns >= 62) primary.splice(1, 0, state.current.version >= 11 && gallery ? ['a', 'styles'] : ['m', 'engine'], ['u', 'undo']);
   if (state.current.version >= 10) primary.splice(-3, 0, ['i', columns >= 62 && columns < 66 ? 'edit' : 'widgets']);
   footer.push(bindings(primary), line(destination(out, width), quiet));
   const target = focused && color ? focusFragment(displayed, fragment.id) : displayed;
@@ -291,16 +327,26 @@ export async function runExplorer({ design, options = {}, favoritesFile, out, fo
   let state = createExplorerState({ design, options, favorites: readFavorites(favoritesFile) });
   const view = { fragmentIndex: 0, favoriteIndex: 0, comparison: false, focus: false, scroll: 0, message: '' };
   const cached = new WeakMap();
-  const renderCached = (candidate, settings) => {
+  const cacheFor = (candidate) => {
     let sizes = cached.get(candidate);
     if (!sizes) cached.set(candidate, sizes = new Map());
-    const key = JSON.stringify(settings);
-    if (candidate.widgets?.some((key) => key.startsWith('clock'))) {
-      const minute = Math.floor(Date.now() / 60000);
-      if (sizes.minute !== minute) { sizes.clear(); sizes.minute = minute; }
+    if (candidate.widgets?.some((key) => key.startsWith('clock') || key === 'seconds' || key === 'date')) {
+      const tick = Math.floor(Date.now() / (candidate.widgets.includes('seconds') ? 1000 : 60000));
+      if (sizes.tick !== tick) { sizes.clear(); sizes.tick = tick; }
     }
+    return sizes;
+  };
+  const renderCached = (candidate, settings) => {
+    const sizes = cacheFor(candidate), key = JSON.stringify(settings);
     if (!sizes.has(key)) sizes.set(key, render(candidate, settings));
     return sizes.get(key);
+  };
+  if (render === preview) renderCached.batch = (designs, settings) => {
+    const key = JSON.stringify(settings), caches = designs.map(cacheFor);
+    const missing = designs.flatMap((_, i) => caches[i].has(key) ? [] : [i]);
+    const frames = previewBatch(missing.map((i) => ({ ...settings, design: designs[i] })));
+    for (const [j, i] of missing.entries()) caches[i].set(key, frames[j].text);
+    return caches.map((cache) => cache.get(key));
   };
   let frame;
   let done = false, entered = false;
@@ -347,11 +393,35 @@ export async function runExplorer({ design, options = {}, favoritesFile, out, fo
     const onKey = (text, key = {}) => {
       if (done) return;
       if (key.ctrl && key.name === 'c') return finish({ type: 'quit', exitCode: 130 });
-      if (key.ctrl && key.name === 'd' || key.name === 'escape' && !view.help && !view.choices && !view.widgetDraft || text === 'q') return finish({ type: 'quit' });
-      if (key.ctrl || key.meta) return;
+      if (key.ctrl && key.name === 'd' || key.name === 'escape' && !view.help && !view.choices && !view.widgetDraft && !view.appearance || text === 'q') return finish({ type: 'quit' });
+      // Node marks a standalone Escape as Meta after the sequence timeout.
+      if (key.ctrl || (key.meta && key.name !== 'escape')) return;
       try {
         view.message = '';
         const letter = text?.toLowerCase();
+        if (view.appearance) {
+          const menu = view.appearance;
+          const count = menu.names.length;
+          if (key.name === 'escape' || letter === 'a') {
+            view.appearance = null;
+          } else if (key.name === 'return') {
+            const next = menu.choices[menu.index];
+            view.message = next === state ? 'Already selected.' : 'Selection applied. u to undo.';
+            state = next;
+            Object.assign(view, { appearance: null, scroll: 0, focus: false, fragmentIndex: 0 });
+          } else if (key.name === 'tab' && !menu.fixedTab) {
+            view.appearance = appearance(state, !menu.palette);
+          } else if (key.name === 'space' || text === ' ') {
+            view.appearance = appearance(state, menu.palette, true);
+            view.appearance.index = menu.palette ? 0 : menu.index;
+          } else if (key.name === 'up' || key.name === 'down') {
+            menu.index = (menu.index + (key.name === 'down' ? 1 : -1) + count) % count;
+          } else if (key.name === 'pagedown' || key.name === 'pageup') {
+            const step = key.name === 'pagedown' ? frame.visibleRows : -frame.visibleRows;
+            menu.index = Math.min(count - 1, Math.max(0, menu.index + step));
+          }
+          return redraw();
+        }
         if (view.widgetDraft) {
           if (key.name === 'escape') {
             view.widgetDraft = null;
@@ -391,11 +461,13 @@ export async function runExplorer({ design, options = {}, favoritesFile, out, fo
         }
         view.help = false;
         const type = { m: 'engine', n: 'user', d: 'path', b: 'background', t: 'clock', w: 'widgets', u: text === 'U' ? 'redo' : 'undo' }[letter];
-        if (letter === 'i') {
+        if (letter === 'a') {
+          Object.assign(view, { appearance: appearance(state), comparison: false });
+        } else if (letter === 'i') {
           if (state.current.version < 10) view.message = 'The widget editor needs a version 10 prompt.';
           else {
             view.comparison = false;
-            view.widgetDraft = { index: 0, active: [...state.current.widgets] };
+            view.widgetDraft = { version: state.current.version, index: 0, active: [...state.current.widgets] };
           }
         } else if (letter === 'g') {
           Object.assign(view, { choices: explorerChoices(state), choiceIndex: 0, comparison: false });
