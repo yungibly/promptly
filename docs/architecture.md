@@ -1,5 +1,54 @@
 # Architecture / continuation notes
 
+## Version 10
+
+The same one-row budget applies to all 13 families. `ribbon.js` joins flowing
+text panels with folds, checks, cutouts and stepped transitions. Drawing
+intervals and their colors are sampled separately. The whole group follows
+the live length of the text. `systems/artists.js` provides three new drawing
+functions for miniature skylines, moons and braids. All eight miniature
+engines can now split their drawings around the live fields. The split-pane
+planner adds breakpoints at 33 and 46 usable cells so moderately narrow
+terminals can show a longer path.
+
+### Command line and picker
+
+An implicit invocation opens the picker when all three streams are terminals
+and no output path or force flag is set. Pipes, redirection and `export` still
+produce clean zsh source. An explicit `explore` uses stdin and stderr and can
+send the selected prompt to a pipe. The picker chooses an available filename,
+then creates it exclusively on save. `setup` uses the XDG config directory.
+A forced setup can reopen a previous export. `cli-files.js` loads the recipe
+from its comment or a JSON file, validates it and regenerates the prompt.
+Shell code from the input file never runs.
+
+`exploration.js` retains 50 design revisions, including pins and options.
+Favorites live outside the revision stack. Selecting a gallery design or
+applying a widget list is one change. Canceling a selection leaves history
+untouched. A fresh roll preserves font, background, path, identity, palette
+and widget choices. The renderer shows actual zsh previews in the picker.
+
+### Optional live context
+
+Native widgets use the same expansion path as version 9. The SSH indicator
+checks the shell environment when sourced and root uses zsh's privilege test.
+Git, Python and elapsed time opt into `context.zsh`. The compiler includes
+only the requested sections. They share one additive `precmd_functions`
+entry. Timing also adds a `preexec_functions` entry, preferring
+`EPOCHREALTIME` and falling back to `SECONDS`. The timer clears after each
+measurement. The default prompt has no hooks.
+
+Git reads a local HEAD or worktree pointer using zsh builtins. It does not
+inspect the index. Newlines and terminal control characters are excluded from
+the displayed values. Environment and branch text goes into quoted array
+entries with doubled percent signs. The right-hand expansion selects these
+entries directly without reevaluating the returned values as shell code.
+The last entry identifies the active context so older exports that replace
+the array retire these hooks on the next prompt. Re-sourcing or disabling
+a version 10 prompt removes its hooks and preserves other registered functions.
+
+The following sections document the shared renderer and earlier formats.
+
 ## Version 9
 
 All nine engines default to one row. The height table in `src/engines.js`
@@ -296,8 +345,8 @@ Pad glyphs are escaped for the conditional (`%%`, `%)`, and a `,` separator for
 `.`). A textured pad puts each cell's color escapes inside its own condition,
 since any condition may be the first to print, then forgets the tracked color.
 zsh counts cells only in a UTF-8 locale, as for all Unicode art.
-There are no drawing loops, prompt callbacks, redraw widgets, signal traps, or
-command substitutions. zsh's own SIGWINCH prompt expansion immediately recalculates
+There are no drawing loops, redraw widgets, signal traps or command substitutions.
+Only the opt-in context widgets use callbacks. zsh's own SIGWINCH prompt expansion immediately recalculates
 the gaps, so resizing does not need a cached canvas or a shell subprocess.
 
 The `(e)` flag expands compiler-authored padding expressions stored in strings.
@@ -355,7 +404,7 @@ fragments, and connectivity. Version 4 uses the same control fields for
 compact engines use `role-relations/1`, and larger engines
 retain their art with the shared role band. Version 6 records `weight`; generated
 colors store `colors`, `colorSeed`, and `colorProgram`. The required `info`
-field records whether to include live fields. Recipes from versions 6–9
+field records whether to include live fields. Recipes from versions 6–10
 store the resolved engine and sampled controls. Regression tests freeze
 both the old scenes and the compiled zsh. Version 8 fixtures were captured
 on commit `0477b79`.
@@ -686,7 +735,8 @@ For current releases, verify a pool of 500 consecutive seeds, then inspect
 the unselected Ghostty batches and the corresponding grayscale sheets.
 Use `node scripts/showcase.js` with Tuipeek and tui-test installed to capture
 the README examples. The terminal suite also exercises real failures,
-background jobs, active typing, clock formats and narrow panes.
+background jobs, active typing, clock formats, narrow panes, first-run setup,
+Git, Python and elapsed command time.
 
 Primary references: [zsh prompt expansion](https://zsh.sourceforge.io/Doc/Release/Prompt-Expansion.html)
 and [tui-test CLI](https://github.com/microsoft/tui-test#cli-reference).

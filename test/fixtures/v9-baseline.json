@@ -1,0 +1,488 @@
+[
+  {
+    "options": {
+      "version": 9,
+      "engine": "surface",
+      "glyphs": "unicode",
+      "seed": "v9/surface/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "985398adcd433c864572951c6a92f537c8cab33bf7d6c94c543774f816fd31f9",
+    "composition": "a97e1809c44866031134d123c38020e93a17bb28307a869d7176688e79f1d61b"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "surface",
+      "glyphs": "ascii",
+      "seed": "v9/surface/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "a9a4ff8d42c4fc6f52d333ec9419e43e67a756fddd50b3eb95a287f345db6ce7",
+    "composition": "ebe297f2594100ce404dbdc239e864444b8a03150e3e5f99c7ee6b4dce0fd17d"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "surface",
+      "glyphs": "powerline",
+      "seed": "v9/surface/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "00ffc3299fb03b2ef14e665a5a8546a92c007305375d719c87cb8d01602a95e0",
+    "composition": "67ef36147e7d6d29c0a9687f8f108395488919eca4e9db8a3d8eb6c585a41780"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "prompt",
+      "glyphs": "unicode",
+      "seed": "v9/prompt/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "bf67f40015509f56fcd5842f2d9eae4252017ed9fb62e2b68cffd6c77acae80e",
+    "composition": "a6be7137adb824fac83ab9c409896ab5c3788eaae045eab87dfb1759294ac0ce"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "prompt",
+      "glyphs": "ascii",
+      "seed": "v9/prompt/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "4b3702fc08bf864732a587ab38bf7bda3355491d5d0b2d2e4e2d1db64ece3402",
+    "composition": "f90cbbfd0a3f6df4c4817be60d488b8a8fb34164ece7edc9bcf2b07317d9b6da"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "prompt",
+      "glyphs": "powerline",
+      "seed": "v9/prompt/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "7b758f0f069bd5ed225a89eb3642a31d909692c3c36cfdb45e669fe23c7b32bd",
+    "composition": "f5b7f6c206b6d83a1c4f8c3ceab9d4fe300d29c28d824f9c6cd43cea96a09b4b"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "assembly",
+      "glyphs": "unicode",
+      "seed": "v9/assembly/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "66cb889b578f15cc0e7cd0bc612b3ef1f52cb5d2689b56a8b3e96d038a0c971c",
+    "composition": "7e20406971033e00f2392dca847fd11f80e550a9ab29470cfb9295510d10eeec"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "assembly",
+      "glyphs": "ascii",
+      "seed": "v9/assembly/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "bab02c1135ab5d282f447119b4020ee0dfff684072aab0f20a294ca4172d2a41",
+    "composition": "05840a9bc89aac7f11a1c9c89005e5edd21f8f2b7e5a8308244cbe05cef9e263"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "assembly",
+      "glyphs": "powerline",
+      "seed": "v9/assembly/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "04dd88c65a4d23ac0bf2e3498a5a64aa00458834e7e74202cf20bf07460f41c4",
+    "composition": "f15bcd5ff4666078f04e021263e42d8650439bdd12026524b6590a8607d8f6f9"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "network",
+      "glyphs": "unicode",
+      "seed": "v9/network/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "4d6fd308e1663af6a3715e1dfa26e8b6ee1a0cbfb5d390546e3579a7433c15a5",
+    "composition": "7884ee1fe247b631c76a6b70d0e050bb6f99d8924105eade4615f8471acab141"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "network",
+      "glyphs": "ascii",
+      "seed": "v9/network/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "b8b76ccfc6f440b7df7a0d7e45718385322e2e7c4be067631d6426b1d5c0c45b",
+    "composition": "83e70a57f2763b5a4cf218282559b03dd51a63a0e31032d22c65a103adbf3ac2"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "network",
+      "glyphs": "powerline",
+      "seed": "v9/network/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "472fb851acf7be35a9361177a9fc1ae86989479ab0d7bd7f91d9f891bae02557",
+    "composition": "510063329dbc86b3abffed76aab1d0306c8537656172fdd6fb03c857afcdf8c9"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "field",
+      "glyphs": "unicode",
+      "seed": "v9/field/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "501aa3219c2ebc6eee168c862fc024bbd4d4352ff3f8942513b365390a0f70c5",
+    "composition": "b82e2ca0d522c6325c87f2beb2b67105df199f9bdbb364b86f6c8168660d06e6"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "field",
+      "glyphs": "ascii",
+      "seed": "v9/field/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "21df86cfeaef5082e7c88449c0893cbf34478523f112f709009c383fa7bebb9f",
+    "composition": "194f295c9b0211e30698ceccd2eadca9000ac9ed49c76613691aa340a2233d83"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "field",
+      "glyphs": "powerline",
+      "seed": "v9/field/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "bb7e5f284787b03e5078260e47a0e04333f1f66302d9dfe5b6a8a2cdf52c8297",
+    "composition": "d57c3e025d0a23dfe0da28da0fd217c65d620401cd7593b243c532cce6f38260"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "tiles",
+      "glyphs": "unicode",
+      "seed": "v9/tiles/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "5a51eb6762c8f13a4c5c7e5c166efbfae35cae92e5d4db2edf5ada680443256f",
+    "composition": "e5d48841979902b8033360918fb6d4db0e782aa7ca46e0b845a88773aafa7b3e"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "tiles",
+      "glyphs": "ascii",
+      "seed": "v9/tiles/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "bda621810258235338f598edd0dbb79039f044db3e941de486aecd467d307105",
+    "composition": "05e06e165c19710fe25da8ae25e73c8fa76a25e9d7072c23f7d864074f050fc0"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "tiles",
+      "glyphs": "powerline",
+      "seed": "v9/tiles/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "c5ae6d27121a93ee97c092451a9c77f3b165b4f3ac5b867e58fd144fb545fb25",
+    "composition": "ffea6de18e9bf9507dad4e432133273113aa25df3c7f86f113753aea7c3b18c1"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "automaton",
+      "glyphs": "unicode",
+      "seed": "v9/automaton/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "a2e115b8ab8a4bc636864464a70cc18dedf6a77f6d96671cf6cb6c50f3bb46b7",
+    "composition": "9cdbb7454759ae0376c18d64bc83a0863f4338a55b6e0c2d44e56b7a2b04b9a5"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "automaton",
+      "glyphs": "ascii",
+      "seed": "v9/automaton/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "d8abf10311133443a629b7ce16b1345f6d6e6bcfa70ff1afc1bfb4578099df76",
+    "composition": "5d6944d9a8ce248e6e3e061f66d25ff2cb6b57f1ac62f29f81740f3497ed4fac"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "automaton",
+      "glyphs": "powerline",
+      "seed": "v9/automaton/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "4bb77c1a8c8448d8cd161ec04ac387dbc70c676baa65a43e56fecca0386fb3b7",
+    "composition": "720d42a76111d96a57d511a689268f61d3d66ecc475cf62b70d38d503d2a9d35"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "growth",
+      "glyphs": "unicode",
+      "seed": "v9/growth/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "fa9b9ced2d542e7b509d49087f035f54d46b2351666a974dd0a183c7c79c7161",
+    "composition": "5733532ead930aeb965ef4047081cafc963112b3794a3a679d25347ea922958f"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "growth",
+      "glyphs": "ascii",
+      "seed": "v9/growth/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "6935cb1bb8d4a543501f136f52a9f72cf740ad93003232b7d1092ea6f4827d8d",
+    "composition": "1c8fd2f780d51e31a52d751afbe7957eb07541506eee650ccf028158ba68336d"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "growth",
+      "glyphs": "powerline",
+      "seed": "v9/growth/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "778f1acce59b221e35fc232a4ab4a23e573f2416b8ddb02c247a40b1b7d78634",
+    "composition": "441832e6098015c7bc1f39a8a6a0a2f97c4ea4f24226a909e5633042aecaa943"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "plot",
+      "glyphs": "unicode",
+      "seed": "v9/plot/0",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 0
+    },
+    "source": "fdd835b5644c1cb86a7a3494ce780ce4e8026f7a9266c3be67dbfb173ea53ef4",
+    "composition": "688e4fc1f1394ab343279d32c97e2a3712653be106341414cbd9e8935e39ae16"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "plot",
+      "glyphs": "ascii",
+      "seed": "v9/plot/1",
+      "height": 1,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": false,
+      "pathDepth": 1
+    },
+    "source": "b0b7f5c504e1846683dda0b72ce830e17e54e4b5a5e4a5b09e4eae68c69fc822",
+    "composition": "b7b55bb2832ed175465617e37100a075288823f11df301445ca35123558740f9"
+  },
+  {
+    "options": {
+      "version": 9,
+      "engine": "plot",
+      "glyphs": "powerline",
+      "seed": "v9/plot/2",
+      "height": 2,
+      "widgets": [
+        "status",
+        "jobs",
+        "clock"
+      ],
+      "user": true,
+      "pathDepth": 2
+    },
+    "source": "850d3dcdffb558a895aa52a9029cb6a6acc2b4678415953bc88c3e56437fac7a",
+    "composition": "4c235c81ad5b2337a5c8aef903368773d0a0653473609cddffd07b522ad75eab"
+  }
+]

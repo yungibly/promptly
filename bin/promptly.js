@@ -1,85 +1,21 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { createDesign, fromRecipe, mutateDesign, recipe } from '../src/design.js';
+import { createDesign, mutateDesign, recipe, LATEST } from '../src/design.js';
 import { compile } from '../src/compile.js';
 import { preview } from '../src/preview.js';
-import { engines } from '../src/engines.js';
+import { activation, availablePrompt, readDesign, setupFile } from '../src/cli-files.js';
+import { help, engineGuide } from '../src/cli-help.js';
+import { doctor } from '../src/doctor.js';
 import { palettes } from '../src/palettes.js';
 import { randomSeed } from '../src/random.js';
 import { curate, quality } from '../src/quality.js';
 import { widgetList } from '../src/widgets.js';
+import { engines } from '../src/engines.js';
 import { materials, alphabets } from '../src/ornaments.js';
 import { gallery } from '../src/gallery.js';
 import packageInfo from '../package.json' with { type: 'json' };
-
-const help = `
-  P R O M P T L Y
-  One-line zsh prompts with live paths and command feedback.
-
-  promptly [options]               Print a fresh, sourceable zsh prompt to stdout
-  promptly | pbcopy                Copy it to the clipboard on macOS
-  promptly > prompt.zsh            Save it, then source ./prompt.zsh
-  source <(promptly)               Try a fresh prompt immediately in zsh
-
-  promptly preview [options]       Render a design using its actual zsh runtime
-  promptly gallery [options]       Compare designs and find a seed to keep
-  promptly explore [options]       Reroll, pin parts, compare favorites, export a winner
-  promptly export [options]        Write a standalone, sourceable .zsh prompt
-  promptly inspect [options]       Print a recipe, or --program for details and quality checks
-  promptly mutate [options]        Vary a recipe while preserving its art direction
-  promptly styles                 List engines, palettes, materials, and alphabets
-
-  --seed TEXT                     Repeatable seed, random when omitted
-  --engine auto|surface|prompt|assembly|network|field|tiles|automaton|growth|plot
-                                  Mixed exploration by default, or focus one engine
-  --palette NAME                  generated (default), or a named color collection
-  --background dark|light         Tune contrast for your terminal (default dark)
-  --color-seed TEXT               Resample color relationships independently
-  --widgets LIST                  status,jobs (default), clock, clock12, host,
-                                  history, level, or none to hide everything
-  --clock                         Add a 24-hour clock on the right
-  --status N                      Preview exit status 0–255 (preview or gallery)
-  --weight 0..1                   Visual mass, independently sampled by default
-  --complexity 1..10               Growth/detail budget (random by default)
-  --material NAME                 rounded, square, double, heavy, dashed
-  --alphabet NAME                 geometric, punctuation, technical, granular, runic
-  --symmetry none|mirror           Reflect the composition, or keep it asymmetric
-  --height 1..12                   One row by default. More rows are opt-in.
-  --spread 0..1                    Extent of the artwork (except network)
-  --fragments 1..12                Role-group/repeat or region target
-  --connectivity 0..1              Link eligible neighbors (except network)
-  --density 0.15..0.85             Detail/field density; network occupancy target
-  --label TEXT                    Static inscription, up to 20 characters
-  --no-user                       Keep the path and hide your username
-  --path-depth N                  Last N path components, 0 for the full path
-  --no-info                       Omit live username and directory (on by default)
-  --info                          Enable live information on an older recipe
-  --glyphs unicode|ascii|powerline Unicode by default; powerline adds full-height round ends
-  --width N                       Preview width (default: terminal width or 100)
-  --count N                       Gallery size (default: 5; maximum: 24)
-  --from FILE                     Load a saved JSON recipe
-  --favorites FILE                Explorer favorites library (otherwise session-only)
-  --variation TEXT                Mutation suffix (default: fresh random seed)
-  --scope all|structure|ornament   Mutate independently (default: all)
-  --program                       Inspect primitive operations, ancestry, and stats
-  --out FILE                      Export destination; otherwise writes to stdout
-  --force                         Allow replacing an existing output file
-  --no-color                      Plain previews
-  --preview                       Render instead of printing shell code
-  --version                       Print the CLI version
-  --help                          Show this help
-
-  promptly gallery --clock --status 1 --seed possibility
-  promptly explore --favorites favorites.json --out winner.zsh
-  promptly --clock --seed moth --out moth.zsh
-  source ./moth.zsh
-  promptly_off                    Restore the previous prompt in that shell
-
-  Export never edits your shell startup files. The binary needs no Node or Bun
-  installation. Preview and generated prompts use zsh 5.8+.
-`;
 
 function save(file, content, force) {
   const destination = resolve(file);
@@ -99,6 +35,7 @@ async function main() {
     allowPositionals: true,
     options: {
       seed: { type: 'string' }, palette: { type: 'string' },
+      short: { type: 'boolean' }, git: { type: 'boolean' }, duration: { type: 'boolean' },
       widgets: { type: 'string' }, clock: { type: 'boolean' }, status: { type: 'string' },
       background: { type: 'string' }, weight: { type: 'string' }, 'color-seed': { type: 'string' },
       complexity: { type: 'string' }, label: { type: 'string' }, glyphs: { type: 'string' },
@@ -113,16 +50,26 @@ async function main() {
       preview: { type: 'boolean' }, version: { type: 'boolean', short: 'v' },
     },
   });
-  if (values.help) return process.stdout.write(help);
+  if (values.help || positionals[0] === 'help') return process.stdout.write(help);
   if (values.version) return process.stdout.write(`promptly ${packageInfo.version}\n`);
   if (values.preview && positionals.length) throw new Error('--preview is a standalone shortcut; omit the subcommand.');
-  const command = positionals[0] ?? (values.preview ? 'preview' : 'export');
+  const interactive = process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY;
+  const implicit = interactive && !values.out && !values.force ? 'explore' : 'export';
+  const setup = positionals[0] === 'setup';
+  const command = setup ? 'explore' : positionals[0] ?? (values.preview ? 'preview' : implicit);
   if (positionals.length > 1) throw new Error('Unexpected positional arguments. See --help.');
+  if (command === 'doctor') {
+    const report = doctor();
+    process.stdout.write(report.text);
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
   if (command === 'styles') {
+    process.stdout.write(`ENGINE       ROWS  ONE-LINE DESIGNS\n  auto         1     Mix all eligible families\n${engineGuide()}\n`);
     process.stdout.write('\nCOLOR GENERATION\n  generated      Continuous, coherent color relationships (default)\n');
     process.stdout.write('\nPALETTES\n');
     for (const [name, data] of Object.entries(palettes)) process.stdout.write(`  ${name.padEnd(14)} ${data.description}\n`);
-    process.stdout.write(`\nENGINES\n  auto (mixed), ${Object.keys(engines).join(', ')}\n\nMATERIALS\n  ${Object.keys(materials).join(', ')}\n\nALPHABETS\n  ${Object.keys(alphabets).join(', ')}\n`);
+    process.stdout.write(`\nMATERIALS\n  ${Object.keys(materials).join(', ')}\n\nALPHABETS\n  ${Object.keys(alphabets).join(', ')}\n`);
     return;
   }
   if (!['preview', 'gallery', 'explore', 'export', 'inspect', 'mutate'].includes(command)) throw new Error(`Unknown command: ${command}. See --help.`);
@@ -130,27 +77,44 @@ async function main() {
   if (values.favorites && command !== 'explore') throw new Error('--favorites is available for explore.');
   if (values.program && command !== 'inspect') throw new Error('--program is available for inspect.');
   if (values.scope && command !== 'mutate') throw new Error('--scope is available for mutate.');
-  const base = values.from ? recipe(fromRecipe(JSON.parse(readFileSync(values.from, 'utf8')))) : {};
+  const setupPath = setup ? values.out || setupFile() : undefined;
+  if (setupPath && existsSync(setupPath) && !values.force) {
+    throw new Error(`${setupPath} already exists. Use setup --force to edit it, or --out to choose a different file.`);
+  }
+  const existing = setupPath && values.force && existsSync(setupPath);
+  const base = values.from ? readDesign(values.from) : existing ? readDesign(setupPath) : {};
   const options = { ...base };
+  // A saved recipe is exact by default. An edit that explicitly requires a
+  // newer format opts into the current renderer, preserving the saved controls.
+  if (base.version < 9 && (values.short || values['no-user'] || values['path-depth'] !== undefined ||
+    values.widgets !== undefined || values.clock || values.git || values.duration || values.background === 'light')) {
+    options.version = LATEST;
+  }
   if (base.version >= 7 && values.seed !== undefined && values.seed !== base.seed) {
     // Resolved component seeds make saved pin state replayable, but an explicit
     // new master seed asks for new geometry rather than a renamed old recipe.
     for (const key of ['artSeed', 'layoutSeed', 'roleSeed', 'motifSeed', 'interactionSeed', 'fragmentSeeds', 'ornamentSeed']) delete options[key];
   }
   if (values.engine !== undefined && values.engine !== base.engine) {
+    if (engines[values.engine]?.since > base.version) options.version = LATEST;
     delete options.fragmentSeeds;
     if (values.engine === 'network') for (const key of ['spread', 'fragments', 'connectivity']) delete options[key];
   }
   const explorerOptions = {};
   if (values.status !== undefined && !['preview', 'gallery'].includes(command)) throw new Error('--status is available for preview and gallery.');
-  if (values.widgets !== undefined || values.clock) {
+  if (values.widgets !== undefined || values.clock || values.git || values.duration) {
     const widgets = widgetList(values.widgets ?? base.widgets);
-    if (values.clock && !widgets.includes('clock')) widgets.push('clock');
+    for (const name of ['git', 'duration', 'clock']) if (values[name] && !widgets.includes(name)) widgets.push(name);
+    if (base.version === 9 && widgets.some((name) => ['git', 'duration', 'ssh', 'root', 'venv'].includes(name))) options.version = LATEST;
     options.widgets = explorerOptions.widgets = widgetList(widgets);
+  }
+  if (values.short) {
+    options.user = explorerOptions.user = false;
+    options.pathDepth = explorerOptions.pathDepth = 1;
   }
   if (values['path-depth'] !== undefined) options.pathDepth = explorerOptions.pathDepth = integer(values['path-depth'], 0, 0, 64, 'Path depth');
   if (values['no-user']) options.user = explorerOptions.user = false;
-  else if (values.info && base.version >= 9) options.user = explorerOptions.user = true;
+  else if (!values.short && values.info && base.version >= 9) options.user = explorerOptions.user = true;
   if (values.info && values['no-info']) throw new Error('Choose either --info or --no-info.');
   if (values.info || values['no-info']) options.info = explorerOptions.info = !!values.info;
   for (const key of ['seed', 'palette', 'background', 'complexity', 'label', 'glyphs', 'engine', 'material', 'alphabet', 'symmetry', 'height', 'density', 'spread', 'fragments', 'connectivity', 'weight']) {
@@ -177,14 +141,22 @@ async function main() {
 
   if (command === 'explore') {
     const { runExplorer } = await import('../src/explorer.js');
-    const result = await runExplorer({ design, options: explorerOptions, favoritesFile: values.favorites, out: values.out, force: values.force, color });
+    // Interactive use saves to a visible path. A pipe or redirection always
+    // gets just the source, even when the picker itself runs on stderr.
+    const out = setupPath || values.out || (process.stdout.isTTY ? availablePrompt() : undefined);
+    const result = await runExplorer({ design, options: explorerOptions, favoritesFile: values.favorites, out, force: values.force, color });
     if (result.source) process.stdout.write(result.source);
-    if (result.path) process.stderr.write(`Saved ${result.path}\n`);
+    if (result.path) {
+      process.stderr.write(`Saved ${result.path}\n${activation(result.path)}\n`);
+      if (setup) process.stderr.write('To keep it, add the source line to ~/.zshrc. Your startup files are unchanged.\n');
+    }
     if (result.exitCode) process.exitCode = result.exitCode;
   } else if (command === 'export') {
     const source = compile(design);
-    if (values.out) save(values.out, source, values.force);
-    else process.stdout.write(source);
+    if (values.out) {
+      save(values.out, source, values.force);
+      if (interactive) process.stderr.write(activation(values.out) + '\n');
+    } else process.stdout.write(source);
   } else if (command === 'inspect' || command === 'mutate') {
     const result = command === 'mutate' ? mutateDesign(design, values.variation ?? randomSeed(), values.scope ?? 'all') : design;
     const json = JSON.stringify(values.program ? { recipe: recipe(result), ...result.program, quality: quality(result) } : recipe(result), null, 2) + '\n';

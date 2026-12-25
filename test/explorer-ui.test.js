@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { createDesign, recipe } from '../src/design.js';
 import { compile } from '../src/compile.js';
 import { runExplorer, explorerFrame } from '../src/explorer.js';
@@ -185,4 +185,109 @@ test('frame uses terminal width for the native preview, bounds its rows, and esc
   assert.match(frame.text, /PgUp\/Dn/);
   assert.doesNotMatch(frame.text, /\x1b/);
   assert.match(frame.text, /\\u\{1b\}/);
+});
+
+test('the key guide scrolls, closes and leaves the design and export destination intact', async (t) => {
+  const tty = terminal(), out = join(temporary(t), 'prompt.zsh'), design = makeDesign();
+  tty.screen.columns = 50;
+  tty.screen.rows = 14;
+  const pending = runExplorer({ ...tty, design, out });
+  tty.input.write('?');
+  assert.match(tty.screen.output, /Keyboard guide/);
+  tty.input.write('\x1b[6~\x1b[6~');
+  assert.match(tty.screen.output, /Scroll a tall preview/);
+  tty.input.emit('keypress', '\x1b', { name: 'escape' });
+  const last = tty.screen.output.slice(tty.screen.output.lastIndexOf('\x1b[H'));
+  assert.doesNotMatch(last, /Keyboard guide/);
+  assert.match(last, /prompt\.zsh/);
+  assert.equal(existsSync(out), false);
+  tty.input.write('e');
+  assert.equal((await pending).path, out);
+  assert.equal(readFileSync(out, 'utf8'), compile(design));
+});
+
+test('gallery selection by number or arrow is reversible and previews the exported design', async () => {
+  for (const choice of ['2', '\x1b[B\r']) {
+    const tty = terminal(), design = createDesign({ seed: 'gallery-choice' });
+    const choices = [];
+    const pending = runExplorer({ ...tty, design, render: (candidate, { width }) => {
+      if (width === tty.screen.columns - 8) choices.push(candidate);
+      return 'preview\n';
+    } });
+    tty.input.write('g');
+    assert.equal(choices.length, 6);
+    assert.match(tty.screen.output, /Choose a prompt/);
+    tty.input.write(' ');
+    assert.equal(choices.length, 12);
+    tty.input.write(choice);
+    tty.input.write('u');
+    assert.match(tty.screen.output.slice(tty.screen.output.lastIndexOf('\x1b[H')), /seed gallery-choice \|/);
+    tty.input.write('Ue');
+    assert.equal((await pending).source, compile(choices[7]));
+  }
+});
+
+test('picker keys update the current recipe and expose the new settings on screen', async () => {
+  const tty = terminal(), design = createDesign({ seed: 'settings-flow' });
+  const pending = runExplorer({ ...tty, design });
+  tty.input.write('mbndtw');
+  const last = tty.screen.output.slice(tty.screen.output.lastIndexOf('\x1b[H'));
+  assert.match(last, /name off/);
+  assert.match(last, /path last 2/);
+  assert.match(last, /clock 24h/);
+  tty.input.write('e');
+  const saved = exportedRecipe((await pending).source);
+  assert.equal(saved.engine, 'surface');
+  assert.equal(saved.background, 'light');
+  assert.equal(saved.user, false);
+  assert.equal(saved.pathDepth, 2);
+  assert.deepEqual(saved.widgets, ['status', 'git', 'duration', 'venv', 'jobs', 'clock']);
+});
+
+test('basic terminals use a monochrome preview while the saved prompt keeps its colors', async () => {
+  const tty = terminal(), design = makeDesign();
+  tty.screen.getColorDepth = () => 4;
+  const pending = runExplorer({ ...tty, design, render(candidate, settings) {
+    assert.equal(settings.color, false);
+    return 'plain preview\n';
+  } });
+  assert.doesNotMatch(tty.screen.output, /(?:38|48);2;/);
+  tty.input.write('e');
+  assert.equal((await pending).source, compile(design));
+});
+
+test('widget changes apply once, support undo and redo, and survive export in the chosen order', async () => {
+  const tty = terminal(), design = createDesign({ seed: 'editor' });
+  const pending = runExplorer({ ...tty, design, color: false });
+  const screen = () => tty.screen.output.slice(tty.screen.output.lastIndexOf('\x1b[H'));
+  assert.match(screen(), /i widgets/);
+  tty.input.write('?');
+  assert.match(screen(), /Edit widgets/);
+  tty.input.write('i');
+  assert.match(screen(), /Widget editor/);
+  tty.input.write('\x1b[B\x1b[B \x1b[D');
+  assert.match(screen(), /status > clock > jobs/);
+  tty.input.write('\x1b[B \x1b[D\x1b[C');
+  assert.match(screen(), /status > clock12 > jobs/);
+  tty.input.write('\ru');
+  assert.match(screen(), /clock off/);
+  tty.input.write('Ue');
+  assert.deepEqual(exportedRecipe((await pending).source).widgets, ['status', 'clock12', 'jobs']);
+});
+
+test('Esc cancels a widget draft without changing the saved prompt or leaving the picker', async () => {
+  const tty = terminal(), design = createDesign({ seed: 'cancel-widgets' });
+  const pending = runExplorer({ ...tty, design });
+  tty.input.write('i ');
+  tty.input.emit('keypress', '\x1b', { name: 'escape' });
+  assert.equal(tty.input.isRaw, true);
+  tty.input.write('e');
+  assert.equal((await pending).source, compile(design));
+});
+
+test('save destinations show compact paths relative to the working or home directory', () => {
+  const state = createExplorerState({ design: makeDesign() });
+  const text = (out) => explorerFrame(state, {}, { out, color: false, render: () => 'preview\n' }).text;
+  assert.ok(text('prompt.zsh').includes('Save to ./prompt.zsh'));
+  assert.ok(text(join(homedir(), '.config/promptly/prompt.zsh')).includes('Save to ~/.config/promptly/prompt.zsh'));
 });

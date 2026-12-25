@@ -5,14 +5,14 @@ import { compile } from '../src/compile.js';
 // Saved recipes are compatibility specimens, including sampled colors and
 // controls. Recompile them without resampling their historical appearance.
 const saved = ['relations', 'relations-inline', 'relations-light', 'relations-capsule', 'live-network', 'asymmetric-caps', 'shared-network', 'shared-assembly', 'evolving-art',
-  'textured-pill', 'line-meander', 'gradient-bed', 'bounded-network', 'horizon', 'contours', 'automaton-runs'];
+  'textured-pill', 'line-meander', 'gradient-bed', 'bounded-network', 'clock', 'leaf', 'folds', 'dusk', 'daylight', 'horizon', 'contours', 'automaton-runs'];
 const examples = saved.map((name) => [name, fromRecipe(JSON.parse(readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8')))]);
 examples.push(
-  ['clock', createDesign({ seed: 'spore', widgets: 'status,jobs,clock' })],
-  ['leaf', createDesign({ seed: 'leaf', user: false, pathDepth: 1, widgets: 'status,clock12' })],
-  ['folds', createDesign({ seed: 'quartz/12', engine: 'tiles' })],
-  ['dusk', createDesign({ seed: 'quartz/5', engine: 'surface', widgets: 'status,clock12' })],
-  ['daylight', createDesign({ seed: 'quartz/10', engine: 'field', background: 'light' })],
+  ['midnight', createDesign({ engine: 'lunar', seed: 'april/2', widgets: 'status,jobs,clock' })],
+  ['city', createDesign({ engine: 'skyline', seed: 'april/10' })],
+  ['braid', createDesign({ engine: 'weave', seed: 'april/5' })],
+  ['ribbon', createDesign({ engine: 'ribbon', seed: 'atelier/24' })],
+  ['developer', createDesign({ engine: 'ribbon', seed: 'atelier/33', widgets: 'dev', user: false, pathDepth: 1 })],
 );
 mkdirSync(new URL('../examples/', import.meta.url), { recursive: true });
 for (const [name, design] of examples) {

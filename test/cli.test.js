@@ -11,7 +11,7 @@ import packageInfo from '../package.json' with { type: 'json' };
 const cli = fileURLToPath(new URL('../bin/promptly.js', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: 15000 });
 
-test('bare command is sourceable zsh, with no chatter on either output stream', () => {
+test('a piped bare command is sourceable zsh, with no chatter on either output stream', () => {
   const result = run();
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, '');
@@ -45,7 +45,7 @@ test('preview shortcut, help, version, and usage failures are distinct from shel
   }
 });
 
-test('interactive exploration is opt-in and fails cleanly without a terminal', () => {
+test('explicit exploration fails cleanly without a terminal', () => {
   assert.match(run('--help').stdout, /promptly explore/);
   assert.match(run('--help').stdout, /--favorites FILE/);
   const result = run('explore', '--seed', 'headless-explorer');

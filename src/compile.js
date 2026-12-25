@@ -5,6 +5,10 @@ import { recipe } from './design.js';
 import { flatten, distance, coordinate, spanLiteral, spanKey } from './flatten.js';
 import { contrastInk } from './palettes.js';
 
+// Keep the templates paired with this compiler for the whole picker session.
+const runtime = typeof __PROMPTLY_RUNTIME__ === 'string' ? __PROMPTLY_RUNTIME__ : readFileSync(new URL('./runtime.zsh', import.meta.url), 'utf8');
+const contextSource = typeof __PROMPTLY_CONTEXT__ === 'string' ? __PROMPTLY_CONTEXT__ : readFileSync(new URL('./context.zsh', import.meta.url), 'utf8');
+
 export const quoteZsh = (text) => `'${String(text).replaceAll("'", "'\\''")}'`;
 const promptText = (text) => text.replaceAll('%', '%%');
 const expansionText = (text) => promptText(text).replace(/[\\$`]/g, '\\$&');
@@ -18,11 +22,40 @@ function resolveInk(design, ink) {
   return color;
 }
 
+// Fixed widgets share a string. Live context gets separate array entries.
+// RPROMPT expands each entry exactly once, keeping shell-looking branch and
+// environment names out of executable expressions, even under PROMPT_SUBST.
+function rightPlan(design, inkColor, ellipsis) {
+  const slots = design.widgets ?? [];
+  const live = ['git', 'duration', 'venv'];
+  const index = (key) => slots.indexOf(key) + 2;
+  const needsContext = slots.some((key) => live.includes(key));
+  const select = (i, width) => '${_promptly_rights[$(( ${COLUMNS:-80} >= ' + width + ' ? ' + i + ' : 1 ))]}';
+  if (!needsContext && !slots.includes('ssh')) {
+    const fixed = design.version >= 9 ? rightWidgets(design) : design.rightRuns?.length
+      ? design.rightRuns.map((run) => `%F{${inkColor(run.ink)}}${promptText(run.text)}%f`).join('')
+      : design.rightPrompt ? `%F{${design.colors[1]}}${promptText(design.rightPrompt)}%f` : '';
+    return { entries: quoteZsh(fixed), prompt: select(2, design.version >= 9 ? 48 : 80), context: '' };
+  }
+  const entries = slots.map((key) => quoteZsh(live.includes(key) ? '' : rightWidgets({ ...design, widgets: [key] })));
+  // Reserve the shorter panes for status/clock. ZLE also clears the entire
+  // right side whenever a long command reaches it.
+  const threshold = { git: 60, venv: 68, host: 60, level: 60, history: 60 };
+  const prompt = slots.map((key) => select(index(key), slots.length > 2 ? threshold[key] ?? 48 : 48)).join('');
+  let context = '';
+  if (slots.includes('ssh')) context = `[[ -n \${SSH_CONNECTION-}\${SSH_TTY-}\${SSH_CLIENT-} ]] || _promptly_rights[${index('ssh')}]=''\n`;
+  if (needsContext) {
+    context += contextSource.replace(/^# @if (\w+)\n([\s\S]*?)^# @end\n/gm, (_, key, body) => slots.includes(key) ? body : '')
+      .replaceAll('@@INK@@', inkColor(2)).replaceAll('@@ACCENT@@', inkColor(3)).replaceAll('@@ELLIPSIS@@', ellipsis)
+      .replace(/@@(GIT|DURATION|VENV)@@/g, (_, key) => String(index(key.toLowerCase())));
+  }
+  return { entries: entries.join(' '), prompt, context, needsContext };
+}
+
 export function compile(design) {
   const ellipsis = design.version >= 9 && design.glyphs !== 'ascii' ? '…' : '..';
   const directory = `%${design.pathDepth || ''}~`;
   const inkColor = (ink) => resolveInk(design, ink);
-  const runtime = typeof __PROMPTLY_RUNTIME__ === 'string' ? __PROMPTLY_RUNTIME__ : readFileSync(new URL('./runtime.zsh', import.meta.url), 'utf8');
   const constants = new Map(), frames = [], variants = [], cache = new Map();
   const constant = (text) => {
     if (!constants.has(text)) constants.set(text, `_promptly_text${constants.size + 1}`);
@@ -175,16 +208,23 @@ export function compile(design) {
   // that one expansion; color and percent escapes are interpreted by zsh itself.
   const prompt = '${' + (dynamic ? '(e)' : '') + '_promptly_frames[$((_promptly_w=(${COLUMNS:-80}<2?1:${COLUMNS:-80}>1001?1000:${COLUMNS:-80}-1),' + selection + '))]}';
   const chosen = dynamic ? factored : factored.map((text) => text.replace(/\\([\\$`])/g, '$1'));
-  return runtime
-    .replace('@@RIGHT_MIN@@', design.version >= 9 ? '48' : '80')
-    .replace('@@RECIPE@@', () => JSON.stringify(recipe(design)))
-    .replace('@@TEXTS@@', () => [...constants].map(([text, name]) => `typeset -g ${name}=${quoteZsh(text)}`).join('\n'))
-    .replace('@@ROWS@@', () => shared.length ? `typeset -ga _promptly_rows=(\n  ${shared.map(quoteZsh).join('\n  ')}\n)\n` : '')
-    .replace('@@FRAMES@@', () => chosen.map(quoteZsh).join('\n  '))
-    .replace('@@PROMPT@@', () => quoteZsh(prompt))
-    .replace('@@RIGHT@@', () => quoteZsh(design.version >= 9 ? rightWidgets(design) : design.rightRuns?.length
-      // A multi-ink accent: each run carries its own palette or literal color.
-      ? design.rightRuns.map((run) => `%F{${inkColor(run.ink)}}${promptText(run.text)}`).join('') + '%f'
-      : design.rightPrompt ? `%F{${design.colors[1]}}${promptText(design.rightPrompt)}%f` : ''))
-    .replace('@@PS2@@', () => quoteZsh(`%F{${design.colors[1]}}... %f`));
+  const right = rightPlan(design, inkColor, ellipsis);
+  const parts = {
+    RECIPE: JSON.stringify(recipe(design)),
+    RIGHT_BEFORE: design.version >= 10 ? '${RPROMPT-}' : '$RPROMPT',
+    DETACH: design.version >= 10 ? '(( ${+functions[_promptly_detach]} )) && _promptly_detach\n' : '',
+    CLEANUP: right.needsContext
+      ? '  (( ${+functions[_promptly_detach]} )) && _promptly_detach\n' : '',
+    TEXTS: [...constants].map(([text, name]) => `typeset -g ${name}=${quoteZsh(text)}`).join('\n'),
+    ROWS: shared.length ? `typeset -ga _promptly_rows=(\n  ${shared.map(quoteZsh).join('\n  ')}\n)\n` : '',
+    FRAMES: chosen.map(quoteZsh).join('\n  '),
+    PROMPT: quoteZsh(prompt), RIGHT: right.entries, RIGHT_PROMPT: quoteZsh(right.prompt),
+    PS2: quoteZsh(`%F{${design.colors[1]}}... %f`),
+    CONTEXT: right.context ? '\n' + right.context.trimEnd() : '',
+  };
+  // A seed may itself contain a placeholder. Never scan substitutions twice.
+  return runtime.replace(/@@([A-Z0-9_]+)@@/g, (_, key) => {
+    if (!Object.hasOwn(parts, key)) throw new Error(`Unknown zsh template field: ${key}`);
+    return parts[key];
+  });
 }

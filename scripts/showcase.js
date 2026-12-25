@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createDesign } from '../src/design.js';
+import { readDesign } from '../src/cli-files.js';
 import { preview } from '../src/preview.js';
 import { quoteZsh } from '../src/compile.js';
 
@@ -11,6 +12,8 @@ const work = resolve('artifacts/showcase');
 const home = resolve(work, 'home');
 const cwd = resolve(home, 'Code/promptly');
 mkdirSync(cwd, { recursive: true });
+mkdirSync(resolve(cwd, '.git'), { recursive: true });
+writeFileSync(resolve(cwd, '.git/HEAD'), 'ref: refs/heads/main\n');
 const shell = resolve(work, 'zdot');
 mkdirSync(shell, { recursive: true });
 writeFileSync(resolve(shell, '.zshenv'), 'unsetopt GLOBAL_RCS\n');
@@ -43,10 +46,13 @@ function sheet(name, designs, commands) {
 }
 
 const engines = ['field', 'growth', 'tiles', 'plot', 'surface', 'prompt', 'assembly', 'network', 'automaton'];
-const choices = [12, 5, 9, 8, 11, 1, 4, 15, 7];
-sheet('compact', choices.map((i) => createDesign({
-  seed: `quartz/${i}`, engine: engines[(i - 1) % engines.length], widgets: 'status,jobs,clock',
-})), ['git status', 'ls -la', 'npm test', 'git diff', 'pwd', 'cd src', 'ls', 'git log -1', 'make']);
+const example = (name) => createDesign(readDesign(resolve(`examples/${name}.json`)));
+sheet('compact', [
+  example('ribbon'), example('midnight'), createDesign({ seed: 'parade/3', engine: 'weave' }), example('developer'),
+  example('city'), createDesign({ seed: 'quartz/8', engine: 'network', widgets: 'status,clock' }),
+  example('braid'), createDesign({ seed: 'quartz/5', engine: 'surface', widgets: 'status,git,clock', colorSeed: 'parade/12' }),
+  createDesign({ seed: 'parade/14', engine: 'lunar', user: false, pathDepth: 1, widgets: 'status,clock12' }),
+], ['git status', 'ls -la', 'npm test', 'git diff', 'pwd', 'cd src', 'ls', 'git log -1', 'make']);
 sheet('defaults', Array.from({ length: 10 }, (_, i) => createDesign({ seed: 'slot-machine/' + (i + 1) })));
 sheet('systems', engines.slice(0, 4).concat('automaton').flatMap((engine) =>
   ['sprig', 'nocturne'].map((seed) => createDesign({ seed, engine }))));
@@ -54,8 +60,21 @@ sheet('systems', engines.slice(0, 4).concat('automaton').flatMap((engine) =>
 const peek = (...args) => execFileSync(resolve(process.env.TUIPEEK_BIN || '.tools/tuipeek'), ['-n', session, ...args], { timeout: 15000 });
 try {
   peek('run', '--light', '--size', '82x21', '--cwd', cwd, '--env', 'HOME=' + home,
-    process.execPath, resolve('bin/promptly.js'), 'explore', '--background', 'light', '--clock', '--seed', 'spore');
+    process.execPath, resolve('bin/promptly.js'), '--background', 'light', '--clock', '--seed', 'bells/2', '--engine', 'skyline');
   peek('wait', 'after exit 1');
   peek('look', '--png', resolve('docs/explorer.png'));
+  peek('press', 'i');
+  peek('wait', 'Widget editor');
+  peek('look', '--png', resolve('docs/widgets.png'));
+  peek('press', 'q');
+} finally { peek('stop'); }
+
+try {
+  peek('run', '--size', '78x23', '--cwd', cwd, '--env', 'HOME=' + home,
+    process.execPath, resolve('bin/promptly.js'), '--clock');
+  peek('wait', 'after exit 1');
+  peek('press', 'g');
+  peek('wait', 'Choose a prompt');
+  peek('look', '--png', resolve('docs/chooser.png'));
   peek('press', 'q');
 } finally { peek('stop'); }

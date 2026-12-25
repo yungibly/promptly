@@ -17,7 +17,7 @@ test('fresh default sampling reaches the full complexity range in every procedur
   const levels = Object.fromEntries(engines.map((engine) => [engine, new Set()]));
   const counts = Array(11).fill(0);
   let compactDetailed = false;
-  for (let i = 0; i < 720; i++) {
+  for (let i = 0; i < 1800; i++) {
     const design = createDesign({ seed: `full-range/${i}` });
     assert.equal(design.version, LATEST);
     assert.ok(Number.isInteger(design.complexity) && design.complexity >= 1 && design.complexity <= 10);

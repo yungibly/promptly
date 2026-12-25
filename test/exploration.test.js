@@ -118,7 +118,7 @@ test('component-seed validation rejects malformed or misplaced pin data', () => 
   for (const fragmentSeeds of [[], null, { 'piece:-1': 's' }, { 'piece:24': 's' }, { 'piece:0': 2 }]) assert.throws(() => fromRecipe({ ...saved, fragmentSeeds }), /Fragment seeds/);
   assert.throws(() => fromRecipe({ ...saved, engine: 'surface', height: 2 }), /Fragment seeds/);
   for (const field of ['seed', 'complexity', 'height', 'weight', 'info', 'colorSeed', 'colorProgram']) assert.throws(() => fromRecipe({ ...saved, [field]: null }), /recipe|info/i);
-  for (const version of [6, 7, 8, 9]) {
+  for (const version of [6, 7, 8, 9, 10]) {
     const missingInfo = recipe(createDesign({ version, engine: 'surface', seed: 'explicit-info', info: false, label: 'local' }));
     delete missingInfo.info;
     assert.throws(() => fromRecipe(missingInfo), /info is required/);

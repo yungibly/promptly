@@ -16,7 +16,10 @@ const result = await Bun.build({
   target: 'bun',
   minify: true,
   env: 'disable',
-  define: { __PROMPTLY_RUNTIME__: JSON.stringify(readFileSync(resolve(root, 'src/runtime.zsh'), 'utf8')) },
+  define: {
+    __PROMPTLY_CONTEXT__: JSON.stringify(readFileSync(resolve(root, 'src/context.zsh'), 'utf8')),
+    __PROMPTLY_RUNTIME__: JSON.stringify(readFileSync(resolve(root, 'src/runtime.zsh'), 'utf8')),
+  },
   compile: { target, outfile, autoloadDotenv: false, autoloadBunfig: false, autoloadTsconfig: false, autoloadPackageJson: false },
 });
 if (!result.success) throw new AggregateError(result.logs, 'Standalone compilation failed.');

@@ -4,8 +4,8 @@ import { materials } from '../ornaments.js';
 import { emit, fixed, mix, occupied } from './raster.js';
 
 // Horizontal reflection retains subcell resolution in the little bookends.
-function reflect(row) {
-  const flips = '╱╲◤◥◣◢▚▞▌▐▘▝▖▗▛▜▙▟❧☙';
+function reflect(row, extra = '') {
+  const flips = '╱╲◤◥◣◢▚▞▌▐▘▝▖▗▛▜▙▟❧☙' + extra;
   return [...row].reverse().map((cell) => {
     if (!cell) return null;
     let { ch } = cell;
@@ -22,27 +22,38 @@ const inkOf = (c) => c?.bg ? { fg: c.fg ?? c.bg, bg: c.bg, exact: true } : c?.fg
 // On one line, width is a ceiling. All the type and the drawing share one
 // flowing run. Even a motif between the two fields follows their actual values.
 // The input mark stays separate so it can react to the last command.
-function inline(config, paint, layout, ornament) {
+function inline(config, paint, layout, ornament, artist) {
   const { engine, glyphs, label, info, weight, spread, fragments, connectivity, symmetry } = config;
   const scene = new Scene(1, glyphs);
+  const extended = config.version >= 10;
   const pair = fragments > 1 && label.length <= 12;
   const choices = ['lead', 'trail'];
   if (info && config.user) choices.push('between', 'between');
   if (pair) choices.push('wings');
   if (pair && info && config.user) choices.push('echo');
+  if (extended) {
+    // A strip can pass behind one word, both words, or both separately.
+    // Split only between cells and never consume the text gutters.
+    choices.push('lead', 'trail');
+    if (pair) choices.push('split');
+    if (pair && info && config.user) {
+      choices.push('wrap');
+      if (fragments >= 3 && !label) choices.push('chain');
+    }
+  }
   const arrangement = pair && symmetry === 'mirror' ? 'wings' : layout.pick(choices);
   const fields = !info ? ['label'] : config.user ? ['username', 'directory'] : ['directory'];
   if (info && layout.chance(0.22)) fields.reverse();
   if (info && label) fields.unshift('label');
   const items = [...fields];
-  if (arrangement === 'lead' || arrangement === 'wings' || arrangement === 'echo') items.unshift('art');
-  if (arrangement === 'between' || arrangement === 'echo') items.splice(-1, 0, 'art');
-  if (arrangement === 'trail' || arrangement === 'wings') items.push('art');
+  if (['lead', 'wings', 'echo', 'split', 'chain'].includes(arrangement)) items.unshift('art');
+  if (['between', 'echo', 'wrap', 'chain'].includes(arrangement)) items.splice(-1, 0, 'art');
+  if (['trail', 'wings', 'split', 'wrap', 'chain'].includes(arrangement)) items.push('art');
 
   const copies = items.length - fields.length;
   const panel = weight > 0 && layout.chance(connectivity);
   const badge = !panel && layout.chance(weight * 0.5) ? layout.pick(fields) : null;
-  const adjacent = !label && !items.slice(1, -1).includes('art');
+  const adjacent = !label && (!extended || fields.length > 1) && !items.slice(1, -1).includes('art');
   const separator = !badge && weight > 0 && layout.chance(0.56) && adjacent;
   const frame = panel || badge ? 2 : 0;
   // Settle the art budget before choosing a pattern. Complexity, color, and
@@ -54,10 +65,12 @@ function inline(config, paint, layout, ornament) {
   const user = !info || !config.user ? 0 : label.length > 12 ? 6 : 8;
   const targetPath = !info ? 0 : label ? 12 : 16;
   const available = Math.floor((budget - user - targetPath) / copies);
-  const preferred = copies > 1 ? 2 + Math.round(spread * 1.6) : layout.int(3, 5) + Math.round(spread * 2);
+  const reach = extended ? (user ? 3 : 5) : 2;
+  const preferred = copies > 1 ? 2 + Math.round(spread * 1.6) : layout.int(3, 5) + Math.round(spread * reach);
   const art = Math.max(copies > 1 ? 2 : 3, Math.min(preferred, available));
   const path = info ? Math.min(layout.int(19, 21), budget - user - art * copies) : 0;
-  const { cells: [row], ...traits } = paint(art, 1, arrangement === 'wings' ? 'none' : symmetry);
+  const split = ['split', 'wrap', 'chain'].includes(arrangement);
+  const { cells: [row], ...traits } = paint(split ? art * copies : art, 1, arrangement === 'wings' ? 'none' : symmetry);
   const parts = [], roles = [], boxes = [];
   let x = 0;
   function push(part) {
@@ -70,7 +83,7 @@ function inline(config, paint, layout, ornament) {
     geometric: ['·', '◇', '▸'], granular: ['·', materials[config.material][5], '·'],
     punctuation: [':', '/', '+'], runic: ['ᚠ', 'ᛉ', 'ᛟ'], technical: [':', '|', '/'],
   };
-  const mark = ornament.pick(marks[config.alphabet]);
+  const mark = ornament.pick(artist?.marks?.[config.alphabet] ?? marks[config.alphabet]);
   if (panel) space();
   for (const [i, role] of items.entries()) {
     if (i) {
@@ -82,11 +95,12 @@ function inline(config, paint, layout, ornament) {
     }
     if (role === 'art') {
       boxes.push({ x, y: 0, width: art, rows: 1 });
-      const pixels = arrangement === 'wings' && i ? reflect(row) : row;
+      const pixels = split ? row.slice((boxes.length - 1) * art, boxes.length * art)
+        : arrangement === 'wings' && i ? reflect(row, artist?.reflect) : row;
       for (const cell of pixels) {
         const ch = cell?.ch ?? ' ';
         const ink = panel && !cell?.bg ? { fg: cell?.fg ?? 1, bg: 6, exact: true } : inkOf(cell);
-        push({ text: glyphs === 'ascii' ? fallback(ch) : ch, ink });
+        push({ text: glyphs === 'ascii' ? artist?.ascii?.[ch] ?? fallback(ch) : ch, ink });
       }
       continue;
     }
@@ -110,7 +124,7 @@ function inline(config, paint, layout, ornament) {
   }
   return finish(scene, engine, x + 1, ornament,
     { arrangement, badge, panel, ...traits },
-    { box: boxes[0], boxes, roles, input: x + 1 }, occupied([row]) * copies);
+    { box: boxes[0], boxes, roles, input: x + 1 }, occupied([row]) * (split ? 1 : copies));
 }
 
 function finish(scene, engine, input, ornament, traits, derivation, occupiedCells) {
@@ -207,7 +221,7 @@ function revealPad(cells, width, count) {
   };
 }
 
-export function miniature(config, draw) {
+export function miniature(config, draw, artist) {
   const { engine, height, glyphs, colors } = config;
   const layout = random(config.layoutSeed, 'structure:' + engine + ':layout');
   const ornament = random(config.ornamentSeed, 'ornament:' + engine);
@@ -221,15 +235,16 @@ export function miniature(config, draw) {
   };
   const paint = (width, rows, symmetry = config.symmetry) => draw({
     ...config, width, rows, symmetry, detail: (config.complexity - 1) / 9,
-    rng: random(config.artSeed, 'structure:' + engine), ornament, inks,
+    rng: random(config.artSeed, 'structure:' + engine),
+    ornament: config.version >= 10 ? random(config.ornamentSeed, 'ornament:' + engine + ':art') : ornament, inks,
   });
-  if (height === 1) return inline(config, paint, layout, ornament);
+  if (height === 1) return inline(config, paint, layout, ornament, artist);
   const { arrangement, badge, joined, box, lines, roles, input } = plan(config, layout, ornament);
   const scene = new Scene(height, glyphs);
   const reveal = lines[0].reveal ?? 0;
   const { cells, ...traits } = paint(box.width, box.rows);
   if (glyphs === 'ascii') {
-    for (const row of cells) for (const cell of row) if (cell) cell.ch = fallback(cell.ch);
+    for (const row of cells) for (const cell of row) if (cell) cell.ch = artist?.ascii?.[cell.ch] ?? fallback(cell.ch);
   }
   emit(scene, reveal ? [cells[0].slice(reveal)] : cells, fixed(0, box.x + reveal), box.y);
   for (const run of lines) {

@@ -11,10 +11,10 @@ import { withRoleBand } from './role-band.js';
 import { generateColors, promptColors, bookmarkColors } from './chromatic.js';
 import { engines, pickEngine, footprint, rowRange } from './engines.js';
 
-export const LATEST = 9;
+export const LATEST = 10;
 // Saved recipes from these versions still load with their exact appearance.
 // Exports from versions 1–5 remain standalone .zsh files and keep working.
-export const SUPPORTED = [6, 7, 8, LATEST];
+export const SUPPORTED = [6, 7, 8, 9, LATEST];
 const RETIRED = 'Recipes from version 1–5 (Promptly 0.5 and earlier) can no longer be loaded; their exported .zsh files still work.';
 const COMPONENT_SEEDS = ['artSeed', 'layoutSeed', 'roleSeed', 'motifSeed', 'interactionSeed'];
 const SPATIAL = ['spread', 'fragments', 'connectivity'];
@@ -71,7 +71,7 @@ export function createDesign(options = {}) {
     if (typeof config.user !== 'boolean') throw new Error('User must be a boolean.');
     config.pathDepth = Number(options.pathDepth ?? 0);
     if (!Number.isInteger(config.pathDepth) || config.pathDepth < 0 || config.pathDepth > 64) throw new Error('Path depth must be an integer from 0 to 64.');
-    config.widgets = widgetList(options.widgets);
+    config.widgets = widgetList(options.widgets, version);
   } else if (options.widgets !== undefined || options.pathDepth !== undefined || options.user !== undefined) {
     throw new Error('Widgets and path options require a version 9 recipe.');
   }

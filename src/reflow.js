@@ -4,6 +4,7 @@ import { random } from './random.js';
 // Small echoes of the full artwork. A split pane should still feel like the
 // same prompt, including its material, accent colors, and input marker.
 const marks = {
+  skyline: ['▃▆▅', '▆▄▇'], lunar: ['·◐·', '✦○·'], weave: ['╳╱╳', '╲╳╱'], ribbon: ['▐▌', '▌▐'],
   field: ['▂▅▃', '▃▆▇'], tiles: ['╱╲╱', '╲╱╲'], growth: ['⡠⠜⠁', '⢀⣔⠊'],
   automaton: ['▀▄▀', '▄█▄'], plot: ['⣀⠔⠒', '⠑⠤⠊'], assembly: ['▪ ▪', '▂ ▆'],
   network: ['╶┬╴', '╶┴╴'], surface: ['▌▌', '▐▌'], prompt: ['╶─╴', '╶┄╴'],
@@ -59,7 +60,7 @@ export function widthPlan(design) {
   const end = fixedExtent(design);
   const min = Math.min(79, Math.max(39, end, design.cursor + (design.height === 1 ? 17 : 24)));
   plans[0].fixed = true;
-  for (const width of [39, 55]) {
+  for (const width of design.version >= 10 ? [33, 39, 46, 55] : [39, 55]) {
     if (width < min) plans.push({ min: width, composition: narrowIdentity(design, width), fixed: true });
   }
   plans.push({ min, composition: design, fixed: end <= 79 });
