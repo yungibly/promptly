@@ -28,7 +28,9 @@ Bun's musl variants need a musl loader and are not suitable for those systems.
 removes external runtimes from `PATH` for generation, checks exact output against
 Node for all engines, checks zsh and Bash exports and verifies config isolation.
 Use Bash 5.1+ for the tests, including on macOS. End users need only their
-chosen shell.
+chosen shell. The Intel Mac job builds a test-only GNU Bash from a
+checksum-pinned tarball because Homebrew provides no Intel Mac bottle.
+This executable stays outside the release archives.
 
 The release workflow reuses that CI, checks every archive against its checksum,
 generates `SHA256SUMS` and the Homebrew formula, and uploads all assets to a draft
