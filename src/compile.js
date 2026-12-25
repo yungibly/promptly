@@ -17,6 +17,23 @@ const expansionText = (text) => promptText(text).replace(/[\\$`]/g, '\\$&');
 // An ink is a palette slot or a literal color derived from the palette (for
 // gradients). Nothing else may reach a %F{...} or %K{...} escape.
 const HEX = /^#[0-9a-f]{6}$/i;
+// Encode known RGB values once. Group adjacent color changes so every
+// redraw avoids parsing hex and running terminfo for each painted cell.
+function prepaint(text) {
+  const styles = { B: 1, b: 0, k: 49, f: 39 };
+  const painted = text.replace(/%%|(?:%[Bbkf]|%[FK]\{#[0-9a-fA-F]{6}\})+/g, (group) => {
+    if (group === '%%') return group;
+    const sgr = [];
+    for (const [, key, hex] of group.matchAll(/%([BbkfFK])(?:\{#([0-9a-fA-F]{6})\})?/g)) {
+      if (hex) sgr.push(key === 'F' ? 38 : 48, 2, ...hex.match(/../g).map((n) => parseInt(n, 16)));
+      else if (key === 'b') sgr.splice(0, sgr.length, 0);
+      else if (sgr.length !== 1 || sgr[0] !== 0 || key === 'B') sgr.push(styles[key]);
+    }
+    return '%{\x1b[' + sgr.join(';') + 'm%}';
+  });
+  // Keep the source printable and quote the whole frame only once.
+  return "$'" + painted.replace(/[\\']/g, '\\$&').replaceAll('\x1b', '\\e') + "'";
+}
 function resolveInk(design, ink) {
   const color = typeof ink === 'string' ? ink : design.colors[ink];
   if (typeof color !== 'string' || !HEX.test(color)) throw new Error(`Invalid ink: ${JSON.stringify(ink)}`);
@@ -31,7 +48,7 @@ function fitWidgets(design) {
   const keys = design.widgets;
   const priority = { status: 10, clock: 7, clock12: 10, seconds: 10,
     git: '_promptly_git_width', ssh: 22, runtime: '_promptly_runtime_width',
-    venv: 17, project: 24, container: 16, env: 8, host: 19, date: 7, history: 12, level: 8 };
+    stash: '_promptly_stash_width', venv: 17, project: 24, container: 16, env: 8, host: 19, date: 7, history: 12, level: 8 };
   const cuts = {};
   const live = keys.some((k) => ['pipeline', 'operation', 'duration', 'write'].includes(k)) ? ['_promptly_events'] : [];
   let width = design.cursor + 2;
@@ -83,6 +100,38 @@ function rightPlan(design, inkColor, ellipsis) {
       });
   }
   return { entries: entries.join(' '), prompt, context, needsContext };
+}
+
+// Adjacent slots hold the full path, the last folder and a compact
+// rendering for a long name. Index them by the terminal's column count.
+// The shell does the width tests once, independent of the number of
+// breakpoints. Names are rendered by native escapes, never evaluated.
+function widthLookup(variants, directory) {
+  const sizes = [], limits = [], order = [];
+  const full = variants.some((v) => v.folder !== v.index);
+  const compact = variants.some((v) => v.alternate !== v.folder);
+  for (const v of variants) {
+    const first = order.length + 1;
+    const count = v === variants.at(-1) ? 1 : v.end + 1 - sizes.length;
+    sizes.push(...Array(count).fill(first));
+    order.push(v.index);
+    if (full) order.push(v.folder);
+    if (compact) order.push(v.alternate);
+    if (full || compact) limits.push(v.room, ...Array(order.length - first).fill(0));
+  }
+  const n = sizes.length;
+  const lookup = `_promptly_sizes[COLUMNS>${n}?${n}:COLUMNS<1?1:COLUMNS]`;
+  const tables = [`typeset -ga _promptly_sizes=(${sizes.join(' ')})`];
+  if (!limits.length) return { selector: lookup, tables, order };
+  tables.push(`typeset -ga _promptly_limits=(${limits.join(' ')})`);
+  // A fitting %~ (including ~ at home) always wins. With --short there
+  // are only two choices, sized using the actual %1~ expansion.
+  const room = '_promptly_limits[_promptly_w]';
+  const path = '${(m)#${(%):-' + directory + '}}';
+  const leaf = full ? '${(m)#PWD:t}' : '${(m)#${(%):-%1~}}';
+  const extra = compact ? '(' + leaf + '>' + room + ')' : '0';
+  const offset = full ? '(' + path + '>' + room + ')' + (compact ? '*(1+' + extra + ')' : '') : extra;
+  return { selector: '(_promptly_w=' + lookup + ',_promptly_w+' + offset + ')', tables, order };
 }
 
 export function compile(design) {
@@ -145,12 +194,13 @@ export function compile(design) {
   // reservation. Every part prints at least one cell, so earlier columns
   // never need a condition. Pad glyphs are escaped for the conditional; a
   // bare `(` is literal there, while `%(` would open a nested one.
-  function huggingExpression(span, paint, trailing) {
+  function huggingExpression(span, paint, trailing, folder) {
     const width = reservation(span);
     let minimum = 0, text = '';
     for (const part of span.parts) {
       // A long name keeps its start; a long path keeps its end.
-      const code = part.role === 'username' ? `%${part.width}>${ellipsis}>%n%>>` : part.role ? `%${part.width}<${ellipsis}<${directory}%<<` : expansionText(part.text);
+      const code = part.role === 'username' ? `%${part.width}>${ellipsis}>%n%>>`
+        : part.role ? `%${part.width}<${ellipsis}<${folder ? '%1~' : directory}%<<` : expansionText(part.text);
       text += paint(part.ink, part.role || /[^ ]/.test(part.text)) + code;
       minimum += part.role ? 1 : [...part.text].length;
     }
@@ -170,9 +220,9 @@ export function compile(design) {
     if (textured) paint.forget();
     return text;
   }
-  function frame(composition, width) {
+  function frame(composition, width, folder = false) {
     const rows = flatten(composition, width);
-    const signature = rows.map((row) => row.map(spanKey).join('|')).join('\n');
+    const signature = (folder ? 'leaf:' : '') + rows.map((row) => row.map(spanKey).join('|')).join('\n');
     if (cache.has(signature)) return cache.get(signature);
     const result = rows.map((row, y) => {
       let ink = -1, background = null, bold = false;
@@ -202,7 +252,7 @@ export function compile(design) {
       };
       // After conditional colors the current state is unknown: restate it.
       paint.forget = () => { ink = -1; background = undefined; };
-      return row.map((span, i) => span.parts ? huggingExpression(span, paint, y < rows.length - 1 && i === row.length - 1)
+      return row.map((span, i) => span.parts ? huggingExpression(span, paint, y < rows.length - 1 && i === row.length - 1, folder)
         : paint(span.ink, span.role || /[^ ]/.test(span.text)) + spanExpression(span)).join('') + '%f%b%k';
     }).join('\n');
     cache.set(signature, result);
@@ -211,34 +261,40 @@ export function compile(design) {
   // Resolve each supported cell width during generation. Adjacent widths usually
   // share one string plan; only overlay/topology changes add another case.
   const plans = widthPlan(design);
+  const direct = design.version >= 11 && plans.every((plan) => plan.fixed);
+  const store = (text) => {
+    const index = frames.indexOf(text);
+    return index < 0 ? frames.push(text) : index + 1;
+  };
   for (let width = 1; width <= 1000; width++) {
     const plan = planAt(plans, width);
     // A fixed scene is compiled once with room past its last cell. Otherwise
     // an edge coincident with the viewport can turn a literal into a stretch.
     const text = !plan ? `%F{${design.colors[4]}}${inputCue(design, '>')}${width > 1 ? ' ' : ''}%f%b%k`
-      : plan.fixed ? frame(plan.composition, 80) : frame(plan.composition, width);
+      : plan.fixed ? frame(plan.composition, 80, plan.folder) : frame(plan.composition, width);
     // Fixed plans span a whole width range. Visit each once and skip the
     // rest of its interval. Keep enumerating dynamic overlay transitions.
     if (!plan && width > 1) width = plans[0].min - 1;
     if (plan?.fixed) width = (plans[plans.indexOf(plan) + 1]?.min ?? 1001) - 1;
-    let index = frames.indexOf(text);
-    if (index < 0) { index = frames.length; frames.push(text); }
+    const index = store(text);
+    const folder = direct && plan?.path && !plan.folder && design.pathDepth !== 1
+      ? store(frame(plan.composition, 80, true)) : index;
+    const alternate = direct && plan?.extended ? store(frame(plan.extended, 80, true)) : folder;
     const previous = variants.at(-1);
-    if (previous?.index === index) previous.end = width;
-    else variants.push({ end: width, index });
+    if (previous?.index === index && previous.folder === folder && previous.alternate === alternate) previous.end = width;
+    else variants.push({ end: width, index, folder, alternate, room: plan?.path ?? 0 });
   }
   // Width-relative occlusion can create many transitions. A balanced arithmetic
   // decision tree avoids zsh's recursion limit while preserving native expansion.
   // Older recipes retain their exact exported source.
   const choose = (lo, hi) => {
-    if (lo === hi) return String(variants[lo].index + 1);
+    if (lo === hi) return String(variants[lo].index);
     const mid = Math.floor((lo + hi) / 2);
-    const cut = direct ? `COLUMNS<=${variants[mid].end + 1}` : `_promptly_w<=${variants[mid].end}`;
+    const cut = `_promptly_w<=${variants[mid].end}`;
     return `(${cut}?${choose(lo, mid)}:${choose(mid + 1, hi)})`;
   };
-  const direct = design.version >= 11 && plans.every((plan) => plan.fixed);
-  const selection = design.version >= 7 ? choose(0, variants.length - 1)
-    : variants.map(({ end, index }, i) => i === variants.length - 1 ? `${index + 1}` : `_promptly_w<=${end}?${index + 1}:`).join('');
+  const selection = direct ? '' : design.version >= 7 ? choose(0, variants.length - 1)
+    : variants.map(({ end, index }, i) => i === variants.length - 1 ? `${index}` : `_promptly_w<=${end}?${index}:`).join('');
   // Width-specific junction changes often affect just one row. Share the other
   // rows only when doing so actually makes the export smaller.
   const counts = new Map();
@@ -251,7 +307,12 @@ export function compile(design) {
   const dynamic = factored.some((text) => text.includes('${'));
   // (e) expands only compiler-authored expressions. Literal text is escaped for
   // that one expansion; color and percent escapes are interpreted by zsh itself.
-  const selector = direct ? selection : '$((_promptly_w=(${COLUMNS:-80}<2?1:${COLUMNS:-80}>1001?1000:${COLUMNS:-80}-1),' + selection + '))';
+  // Only numeric cell counts enter arithmetic. Names, including shell
+  // syntax and literal percent signs, are rendered by native %~ escapes.
+  const { selector, tables, order } = direct ? widthLookup(variants, directory) : {
+    selector: '$((_promptly_w=(${COLUMNS:-80}<2?1:${COLUMNS:-80}>1001?1000:${COLUMNS:-80}-1),' + selection + '))',
+    tables: [],
+  };
   const prompt = '${' + (dynamic ? '(e)' : '') + '_promptly_frames[' + selector + ']}';
   const chosen = dynamic ? factored : factored.map((text) => text.replace(/\\([\\$`])/g, '$1'));
   const right = rightPlan(design, inkColor, ellipsis);
@@ -266,9 +327,10 @@ export function compile(design) {
     DETACH: design.version >= 10 ? '(( ${+functions[_promptly_detach]} )) && _promptly_detach\n' : '',
     CLEANUP: right.needsContext
       ? '  (( ${+functions[_promptly_detach]} )) && _promptly_detach\n' : '',
-    TEXTS: [...constants].map(([text, name]) => `typeset -g ${name}=${quoteZsh(text)}`).join('\n'),
+    PATH_CLEANUP: design.version >= 11 ? ' _promptly_sizes _promptly_limits' : '',
+    TEXTS: [...tables, ...[...constants].map(([text, name]) => `typeset -g ${name}=${quoteZsh(text)}`)].join('\n'),
     ROWS: shared.length ? `typeset -ga _promptly_rows=(\n  ${shared.map(quoteZsh).join('\n  ')}\n)\n` : '',
-    FRAMES: chosen.map(quoteZsh).join('\n  '),
+    FRAMES: (order ? order.map((i) => chosen[i - 1]) : chosen).map(direct && design.height === 1 ? prepaint : quoteZsh).join('\n  '),
     PROMPT: quoteZsh(prompt), RIGHT: right.entries, RIGHT_PROMPT: quoteZsh(right.prompt),
     PS2: quoteZsh(`%F{${design.colors[1]}}... %f`),
     CONTEXT: right.context ? '\n' + right.context.trimEnd() : '',

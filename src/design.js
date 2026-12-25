@@ -145,7 +145,7 @@ export function createDesign(options = {}) {
     ...config,
     colors,
     ...composition,
-    compact: version >= 9 ? narrowIdentity({ ...config, scene: composition.scene }, 27) : info ? compactIdentity(glyphs, version) : compact({ glyphs, label, sigil: '◈' }),
+    compact: version >= 9 ? narrowIdentity({ ...config, version, scene: composition.scene }, 27) : info ? compactIdentity(glyphs, version) : compact({ glyphs, label, sigil: '◈' }),
   };
 }
 

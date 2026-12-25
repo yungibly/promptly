@@ -3,7 +3,7 @@
 export const defaults = ['status', 'jobs'];
 const nativeWidgets = [...defaults, 'clock', 'clock12', 'host', 'history', 'level'];
 const v10Widgets = [...nativeWidgets, 'git', 'duration', 'venv', 'ssh', 'root'];
-export const contextWidgets = ['git', 'duration', 'venv', 'operation', 'project', 'runtime', 'env', 'container', 'write', 'pipeline'];
+export const contextWidgets = ['git', 'duration', 'venv', 'operation', 'project', 'runtime', 'env', 'container', 'write', 'pipeline', 'stash'];
 export const widgets = [...v10Widgets, ...contextWidgets.slice(3), 'date', 'seconds'];
 export const widgetsFor = (version) => version < 10 ? nativeWidgets : version === 10 ? v10Widgets : widgets;
 export const legacyPresets = {

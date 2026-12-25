@@ -58,6 +58,16 @@ sheet('systems', engines.slice(0, 4).concat('automaton').flatMap((engine) =>
   ['sprig', 'nocturne'].map((seed) => createDesign({ seed, engine }))));
 
 const peek = (...args) => execFileSync(resolve(process.env.TUIPEEK_BIN || '.tools/tuipeek'), ['-n', session, ...args], { timeout: 15000 });
+const documents = resolve(home, 'Code/personal/Documents');
+mkdirSync(documents, { recursive: true });
+try {
+  peek('run', '--size', '90x22', '--cwd', documents, '--env', 'HOME=' + home,
+    process.execPath, resolve('bin/promptly.js'), '--shell', 'bash', '--clock', '--seed', 'slot-machine/2');
+  peek('wait', 'Split pane');
+  peek('look', '--png', resolve('docs/bash.png'));
+  peek('press', 'q');
+} finally { peek('stop'); }
+
 try {
   peek('run', '--light', '--size', '84x29', '--cwd', cwd, '--env', 'HOME=' + home,
     process.execPath, resolve('bin/promptly.js'), '--background', 'light', '--clock', '--seed', 'bells/2', '--engine', 'skyline');

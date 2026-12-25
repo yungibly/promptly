@@ -3,7 +3,7 @@ import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createDesign, mutateDesign, recipe, LATEST } from '../src/design.js';
-import { compile } from '../src/compile.js';
+import { compileFor } from '../src/shell.js';
 import { preview, previewBatch } from '../src/preview.js';
 import { activation, availablePrompt, readDesign, setupFile } from '../src/cli-files.js';
 import { help, engineGuide } from '../src/cli-help.js';
@@ -36,6 +36,7 @@ async function main() {
     allowPositionals: true,
     options: {
       seed: { type: 'string' }, palette: { type: 'string' },
+      shell: { type: 'string' }, stash: { type: 'boolean' },
       short: { type: 'boolean' }, git: { type: 'boolean' }, duration: { type: 'boolean' },
       widgets: { type: 'string' }, clock: { type: 'boolean' }, status: { type: 'string' },
       json: { type: 'boolean' }, iterations: { type: 'string' }, cwd: { type: 'string' },
@@ -60,8 +61,14 @@ async function main() {
   const setup = positionals[0] === 'setup';
   const command = setup ? 'explore' : positionals[0] ?? (values.preview ? 'preview' : implicit);
   if (positionals.length > 1) throw new Error('Unexpected positional arguments. See --help.');
+  const suffix = (file) => file?.match(/\.(bash|zsh)$/i)?.[1].toLowerCase();
+  const shell = values.shell ?? suffix(values.out) ?? suffix(values.from) ?? 'zsh';
+  if (!['zsh', 'bash'].includes(shell)) throw new Error('Choose --shell zsh or --shell bash.');
+  if (command === 'explore' || command === 'export') {
+    if (suffix(values.out) && suffix(values.out) !== shell) throw new Error('The output extension and --shell must match.');
+  }
   if (command === 'doctor') {
-    const report = doctor();
+    const report = doctor(shell);
     process.stdout.write(report.text);
     if (!report.ok) process.exitCode = 1;
     return;
@@ -82,7 +89,7 @@ async function main() {
   if (values.favorites && command !== 'explore') throw new Error('--favorites is available for explore.');
   if (values.program && command !== 'inspect') throw new Error('--program is available for inspect.');
   if (values.scope && command !== 'mutate') throw new Error('--scope is available for mutate.');
-  const setupPath = setup ? values.out || setupFile() : undefined;
+  const setupPath = setup ? values.out || setupFile(shell) : undefined;
   if (setupPath && existsSync(setupPath) && !values.force) {
     throw new Error(`${setupPath} already exists. Use setup --force to edit it, or --out to choose a different file.`);
   }
@@ -107,9 +114,9 @@ async function main() {
   }
   const explorerOptions = {};
   if (values.status !== undefined && !['preview', 'gallery', 'fit'].includes(command)) throw new Error('--status is available for preview, gallery and fit.');
-  if (values.widgets !== undefined || values.clock || values.git || values.duration) {
+  if (values.widgets !== undefined || values.clock || values.git || values.duration || values.stash) {
     const widgets = widgetList(values.widgets ?? base.widgets);
-    for (const name of ['git', 'duration', 'clock']) if (values[name] && !widgets.includes(name)) widgets.push(name);
+    for (const name of ['git', 'duration', 'stash', 'clock']) if (values[name] && !widgets.includes(name)) widgets.push(name);
     if (base.version && widgets.some((name) => !widgetsFor(base.version).includes(name))) options.version = LATEST;
     options.widgets = explorerOptions.widgets = widgetList(widgets);
   }
@@ -142,7 +149,8 @@ async function main() {
     : createDesign(options);
   const width = integer(values.width, Math.min(1000, Math.max(10, process.stdout.columns || 100)), 10, 1000, 'Width');
   const color = !values['no-color'] && process.env.NO_COLOR === undefined;
-  const renderOptions = { width, color: color && !values.json, cwd: values.cwd, status: integer(values.status, 0, 0, 255, 'Status') };
+  const renderOptions = { shell, width, color: color && !values.json, cwd: values.cwd, status: integer(values.status, 0, 0, 255, 'Status') };
+  if (shell === 'bash' && (design.version < 9 || design.height !== 1)) throw new Error('Bash requires a one-row design from recipe version 9 or later. Use --height 1.');
 
   if (command === 'fit' || command === 'bench') {
     const report = command === 'fit'
@@ -153,19 +161,22 @@ async function main() {
     const { runExplorer } = await import('../src/explorer.js');
     // Interactive use saves to a visible path. A pipe or redirection always
     // gets just the source, even when the picker itself runs on stderr.
-    const out = setupPath || values.out || (process.stdout.isTTY ? availablePrompt() : undefined);
-    const result = await runExplorer({ design, options: explorerOptions, favoritesFile: values.favorites, out, force: values.force, color });
+    const out = setupPath || values.out || (process.stdout.isTTY ? availablePrompt(shell) : undefined);
+    const result = await runExplorer({ design, shell, options: explorerOptions, favoritesFile: values.favorites, out, force: values.force, color });
     if (result.source) process.stdout.write(result.source);
     if (result.path) {
-      process.stderr.write(`Saved ${result.path}\n${activation(result.path)}\n`);
-      if (setup) process.stderr.write('To keep it, add the source line to ~/.zshrc. Your startup files are unchanged.\n');
+      process.stderr.write(`Saved ${result.path}\n${activation(result.path, shell)}\n`);
+      if (setup) {
+        const target = shell === 'bash' ? '~/.bashrc or your Bash login profile' : '~/.zshrc';
+        process.stderr.write(`To keep it, add the source line to ${target}. Your startup files are unchanged.\n`);
+      }
     }
     if (result.exitCode) process.exitCode = result.exitCode;
   } else if (command === 'export') {
-    const source = compile(design);
+    const source = compileFor(design, shell);
     if (values.out) {
       save(values.out, source, values.force);
-      if (interactive) process.stderr.write(activation(values.out) + '\n');
+      if (interactive) process.stderr.write(activation(values.out, shell) + '\n');
     } else process.stdout.write(source);
   } else if (command === 'inspect' || command === 'mutate') {
     const result = command === 'mutate' ? mutateDesign(design, values.variation ?? randomSeed(), values.scope ?? 'all') : design;
@@ -184,7 +195,7 @@ async function main() {
     const context = [`${width} columns`, design.glyphs, ...(design.widgets ?? []), renderOptions.status && `exit ${renderOptions.status}`].filter(Boolean).join('  /  ');
     process.stdout.write(`\n  ${title}    ${faint(context)}\n`);
     const specimens = gallery({ ...options, seed: design.seed }, count);
-    const frames = previewBatch(specimens.map((design) => ({ design, ...renderOptions })), { cwd: values.cwd });
+    const frames = previewBatch(specimens.map((design) => ({ design, ...renderOptions })), { cwd: values.cwd, shell });
     for (const [i, specimen] of specimens.entries()) {
       const number = String(i + 1).padStart(2, '0');
       const caption = `${number}   ${specimen.engine.padEnd(10)}  --seed ${JSON.stringify(specimen.seed)}`;

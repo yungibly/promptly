@@ -65,7 +65,8 @@ test('native live slots truncate, preserve literal data, and pad by cells withou
       if (name.startsWith('%')) assert.ok(plain.includes(name), 'percent and substitution-looking path text remains literal');
       if (/^[ -~]+$/.test(name)) assert.equal(plain.length, design.cursor);
       assert.match(output, /\x1b\[48;2;/);
-      assert.match(output, /\x1b\[49m/);
+      // The background reset and next foreground can share one SGR.
+      assert.match(output, /\x1b\[49(?:;38;2;\d+;\d+;\d+)?m/);
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
@@ -78,7 +79,7 @@ test('filled whitespace survives flattening and background resets before editabl
   const text = render(compile(design));
   assert.equal(stripVTControlCharacters(text), ' '.repeat(16) + '\n> ');
   assert.match(text, /\x1b\[48;2;/);
-  assert.match(text.split('\n')[0], /\x1b\[49m$/);
+  assert.match(text.split('\n')[0], /\x1b\[(?:0|49)m$/);
 });
 
 test('partially overpainted live fields fail compilation instead of corrupting prompt alignment', () => {
@@ -108,5 +109,5 @@ test('dark capsules keep colored text while illegible preferred inks fall back t
   const scene = new Scene(1).slot(0, left(), 'username', 8, { fg: 2, bg: 0 });
   scene.text(0, left(8), ' >', 4);
   const source = compile({ ...createDesign({ seed: 'colored-capsule', engine: 'surface', palette: 'velvet' }), scene, cursor: 11 });
-  assert.match(source, /%K\{#2a1a4a\}%F\{#00e5b0\}/);
+  assert.match(render(source), /\x1b\[48;2;42;26;74;38;2;0;229;176m/);
 });

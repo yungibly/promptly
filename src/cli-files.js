@@ -14,25 +14,25 @@ export function readDesign(file) {
   if (!value) throw new Error('Expected a JSON recipe or a Promptly export with a # Recipe line.');
   let parsed;
   try { parsed = JSON.parse(value); }
-  catch { throw new Error('Could not read the recipe. Use JSON from promptly inspect or a Promptly .zsh export.'); }
+  catch { throw new Error('Could not read the recipe. Use JSON from promptly inspect or a Promptly .zsh or .bash export.'); }
   return recipe(fromRecipe(parsed?.recipe ?? parsed));
 }
 
-export function setupFile() {
+export function setupFile(shell = 'zsh') {
   const configured = process.env.XDG_CONFIG_HOME;
-  return join(configured && isAbsolute(configured) ? configured : join(homedir(), '.config'), 'promptly', 'prompt.zsh');
+  return join(configured && isAbsolute(configured) ? configured : join(homedir(), '.config'), 'promptly', 'prompt.' + shell);
 }
 
 // Still use exclusive creation at save time in case the path has since
 // appeared. Only a filename the user explicitly chose can be overwritten.
-export function availablePrompt() {
-  let name = 'prompt.zsh';
-  for (let i = 2; existsSync(name); i++) name = `prompt-${i}.zsh`;
+export function availablePrompt(shell = 'zsh') {
+  let name = 'prompt.' + shell;
+  for (let i = 2; existsSync(name); i++) name = `prompt-${i}.${shell}`;
   return name;
 }
 
-export function activation(file) {
+export function activation(file, shell = 'zsh') {
   const path = resolve(file);
-  if (/[\x00-\x1f\x7f]/.test(path)) return 'Use source with the saved file to activate it in zsh.';
-  return `Run in zsh\n  source ${quoteZsh(path)}\nUndo in that shell with promptly_off.`;
+  if (/[\x00-\x1f\x7f]/.test(path)) return `Use source with the saved file to activate it in ${shell}.`;
+  return `Run in ${shell}\n  source ${quoteZsh(path)}\nUndo in that shell with promptly_off.`;
 }

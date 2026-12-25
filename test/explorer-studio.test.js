@@ -130,6 +130,15 @@ test('older favorites load and undo exactly without acquiring newer widgets', ()
   }
 });
 
+test('grouped resets restore the picker paper before applying the next explicit ink', () => {
+  const state = start({ background: 'light' });
+  const paper = '\x1b[48;2;248;250;253m';
+  const render = () => '\x1b[49;38;2;1;2;3mLeaf\x1b[0;1;38;2;5;6;7;48;2;30;31;32mCue\n';
+  const frame = explorerFrame(state, {}, { color: true, render });
+  assert.ok(frame.text.includes(paper + '\x1b[38;2;1;2;3mLeaf'));
+  assert.ok(frame.text.includes('\x1b[0m' + paper + '\x1b[38;2;34;46;62m\x1b[1;38;2;5;6;7;48;2;30;31;32mCue'));
+});
+
 test('every screen fits the viewport with color on and off and keeps controls readable', () => {
   const state = start({ background: 'light', engine: 'assembly', pathDepth: 64, user: false, widgets: 'status,jobs,clock12' });
   const views = [{}, { help: true }, { choices: explorerChoices(state), choiceIndex: 2 },

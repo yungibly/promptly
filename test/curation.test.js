@@ -16,9 +16,12 @@ function specimen(scene, marker = 0) {
 }
 
 function firstLine(source, profile) {
+  // Feed both directory escapes the same synthetic width. The profile
+  // measures the original composition, so don't let the test runner's
+  // own checkout name select the alternative for oversized folders.
   const shell = source.replaceAll('%n%>>', 'u'.repeat(profile.username) + '%>>')
-    .replaceAll('%~%<<', 'd'.repeat(profile.directory) + '%<<');
-  const input = 'COLUMNS=80\n' + shell + '\nprint -rnP -- "$PROMPT"\n';
+    .replaceAll(/%1?~%<</g, 'd'.repeat(profile.directory) + '%<<');
+  const input = 'COLUMNS=80\ncd /\n' + shell + '\nprint -rnP -- "$PROMPT"\n';
   const result = spawnSync('zsh', ['-f'], { encoding: 'utf8', input });
   assert.equal(result.status, 0, result.stderr);
   return [...stripVTControlCharacters(result.stdout).split('\n')[0]];

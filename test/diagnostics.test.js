@@ -41,6 +41,21 @@ test('batched comparisons match individual native previews across versions, resi
   assert.throws(() => previewBatch([{ ...requests[0], status: 256 }]), /Status/);
 });
 
+test('one picker redraw can visit another checkout and come back without stale context', (t) => {
+  const cwd = project(t), other = join(cwd, "Clara's $(false)");
+  mkdirSync(join(other, '.git'), { recursive: true });
+  writeFileSync(join(other, '.git/HEAD'), 'ref: refs/heads/next\n');
+  const design = createDesign({ seed: 'frame', widgets: 'status,git', pathDepth: 1 });
+  const requests = [
+    { width: 100 }, { width: 40, command: 'pwd' },
+    { width: 100, status: 1, cwd: other, command: 'ls -la' }, { width: 100 },
+  ].map((settings) => ({ design, color: false, ...settings }));
+  const frames = previewBatch(requests, { cwd });
+  assert.deepEqual(frames, requests.map((settings) => previewFrame(design, { cwd, ...settings })));
+  assert.match(frames[2].text, /Clara's \$\(false\).*exit 1  git next/);
+  assert.deepEqual(frames[0], frames[3]);
+});
+
 test('fit counts the input budget and the point at which ZLE hides the right prompt', (t) => {
   const cwd = project(t);
   const design = createDesign({ seed: 'transfer', engine: 'transit', widgets: 'status,git,runtime,operation' });

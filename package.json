@@ -1,7 +1,7 @@
 {
   "name": "promptly",
-  "version": "0.10.0",
-  "description": "Design a one-line zsh prompt with generative art and live shell context.",
+  "version": "0.11.0",
+  "description": "Design a one-line zsh or Bash prompt with generative art and live shell context.",
   "type": "module",
   "private": true,
   "bin": { "promptly": "bin/promptly.js" },
@@ -11,6 +11,8 @@
     "gallery": "node bin/promptly.js gallery",
     "examples": "node scripts/examples.js",
     "test:terminal": "node scripts/terminal-test.js",
+    "test:bash-terminal": "node scripts/bash-terminal.js",
+    "versus": "python3 scripts/versus.py",
     "build": "bun --no-env-file scripts/build.js",
     "test:binary": "node scripts/binary-test.js",
     "release:validate": "node scripts/release.js validate"

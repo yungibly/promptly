@@ -24,7 +24,7 @@ promptly_off() {
   [[ $_promptly_saved[5] == on ]] && setopt promptsubst || unsetopt promptsubst
   [[ $_promptly_saved[6] == on ]] && setopt promptbang || unsetopt promptbang
   [[ $_promptly_saved[7] == on ]] && setopt multibyte || unsetopt multibyte
-  unset _promptly_active _promptly_saved _promptly_frames _promptly_rows _promptly_rights _promptly_w
+  unset _promptly_active _promptly_saved _promptly_frames _promptly_rows _promptly_rights _promptly_w@@PATH_CLEANUP@@
   unset -m '_promptly_text<->'@@EMPTY_OK@@
   unfunction promptly_off
   return 0

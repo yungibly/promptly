@@ -112,14 +112,21 @@ test('export builds with only standard zsh functions and no external commands', 
 
 test('native prompt expansion reflows immediately without runtime callbacks', () => {
   const source = compile(createDesign({ seed: 'resize' }));
-  const output = zsh(`COLUMNS=120\n${source}
+  // A long checkout path may correctly show just the folder at both
+  // widths. Use a path that fits in full on the wide side everywhere.
+  const output = zsh(`HOME=$PWD
+cd -q -- ./src
+COLUMNS=120\n${source}
 typeset old=$(print -rnP -- "$PROMPT")
-[[ $(print -rnP -- "$PROMPT") == $old ]] && print same
+[[ $old == *'~/src'* && $(print -rnP -- "$PROMPT") == "$old" ]] && print same
 COLUMNS=40
-[[ $(print -rnP -- "$PROMPT") != $old ]] && print changed
+typeset small=$(print -rnP -- "$PROMPT")
+[[ $small == *src* && $small != *'~/src'* ]] && print changed
+COLUMNS=120
+[[ $(print -rnP -- "$PROMPT") == "$old" ]] && print restored
 print \${+functions[_promptly_build]}:\${+functions[_promptly_precmd]}:\${+functions[_promptly_redraw]}
 `);
-  assert.equal(output, 'same\nchanged\n0:0:0\n');
+  assert.equal(output, 'same\nchanged\nrestored\n0:0:0\n');
 });
 
 test('untrusted seeds remain comment data; shell quoting round-trips literal text', () => {

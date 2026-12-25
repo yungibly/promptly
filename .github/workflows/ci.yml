@@ -43,6 +43,31 @@ jobs:
       - name: Install zsh on Linux
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh
+      - name: Install Bash on Apple Silicon
+        if: matrix.target == 'bun-darwin-arm64'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          if [ ! -x "$(brew --prefix bash)/bin/bash" ]; then brew install bash; fi
+          echo "$(brew --prefix bash)/bin" >> "$GITHUB_PATH"
+      # Homebrew no longer publishes Intel Mac bottles for Bash. Build
+      # only the shell for these tests, outside the release directory.
+      - name: Build GNU Bash 5.3 for the Intel Mac tests
+        if: matrix.target == 'bun-darwin-x64'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 2 --max-time 90 https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz -o bash-5.3.tar.gz
+          echo '0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba  bash-5.3.tar.gz' | shasum -a 256 -c -
+          tar -xzf bash-5.3.tar.gz
+          cd bash-5.3
+          ./configure --disable-nls --without-bash-malloc
+          make -j3 bash
+          mkdir "$RUNNER_TEMP/test-shell"
+          cp bash "$RUNNER_TEMP/test-shell/"
+          echo "$RUNNER_TEMP/test-shell" >> "$GITHUB_PATH"
+      - name: Check Bash version
+        run: bash --noprofile --norc -c '(( BASH_VERSINFO[0] > 5 || BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1 ))'
       - run: npm test
       - name: Compile native executable
         run: |
