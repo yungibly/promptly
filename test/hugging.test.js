@@ -9,7 +9,7 @@ import { Scene, left, anchor } from '../src/scene.js';
 import { compile } from '../src/compile.js';
 import { flatten } from '../src/flatten.js';
 
-const base = createDesign({ seed: 'hugging', engine: 'surface', height: 2 });
+const base = createDesign({ version: 8, seed: 'hugging', engine: 'surface', height: 2 });
 const wide = (char) => /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u.test(char) ? 2 : 1;
 const cellWidth = (text) => [...text].reduce((n, char) => n + wide(char), 0);
 // macOS keeps temporary files behind the /var -> /private/var symlink; zsh

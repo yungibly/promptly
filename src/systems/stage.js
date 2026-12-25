@@ -5,6 +5,17 @@ import { left } from '../scene.js';
 // paint them last, so generated art never covers a live field.
 export function roles(config, rng) {
   const list = [];
+  if (config.version >= 9) {
+    // The inscription comes first so it never waits beyond a short directory.
+    // Keep the group within 42 columns, including the two-cell gutters.
+    if (config.label) list.push({ role: 'label', text: config.label, width: config.label.length, ink: 4 });
+    if (config.info) {
+      const room = config.label ? 30 - config.label.length : 26;
+      if (config.user) list.push({ role: 'username', width: 8, ink: 2, separator: '  ' });
+      list.push({ role: 'directory', width: Math.min(room, rng.int(21, 26)), ink: 5 });
+    }
+    return list;
+  }
   // A static label shortens the directory so the text stays a compact line.
   const room = config.label ? 32 - [...config.label].length : 24;
   if (config.info !== false) list.push({ role: 'username', width: 8 }, { role: 'directory', width: Math.max(8, Math.min(room, rng.int(16, 24))) });
@@ -49,7 +60,7 @@ export function paint(scene, list, at = (role) => left(role.x), pad = { text: ' 
     const width = second.x + second.width - first.x;
     scene.live(first.row, at(first), width, [
       { role: first.role, width: first.width, ink: first.ink },
-      { text: ' ', ink: first.ink },
+      { text: first.separator ?? ' ', ink: first.ink },
       { role: second.role, width: second.width, ink: second.ink },
     ], pad);
   }

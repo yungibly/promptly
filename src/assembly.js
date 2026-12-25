@@ -100,15 +100,16 @@ function motif(width, height, budget, rng, weights, density) {
     move(next(horizontal ? size - gap - first : width, horizontal ? height : size - gap - first, b), horizontal ? first + gap : 0, horizontal ? 0 : first + gap));
 }
 
-function partition(region, count, rng) {
+function partition(region, count, rng, inline = false) {
+  const split = inline ? 5 : 12;
   const regions = [region], splits = [];
   while (regions.length < count) {
-    const candidates = regions.filter((r) => r.width >= 12 || r.height >= 3);
+    const candidates = regions.filter((r) => r.width >= split || r.height >= 3);
     if (!candidates.length) break;
     const r = rng.pick(candidates);
-    const horizontal = r.width >= 12 && (r.height < 3 || rng.chance(0.65));
-    const gap = horizontal ? rng.int(2, 5) : 1;
-    const size = horizontal ? r.width : r.height, min = horizontal ? 4 : 1;
+    const horizontal = r.width >= split && (r.height < 3 || rng.chance(0.65));
+    const gap = horizontal ? inline ? 1 : rng.int(2, 5) : 1;
+    const size = horizontal ? r.width : r.height, min = horizontal ? inline ? 2 : 4 : 1;
     const first = rng.int(min, size - gap - min);
     const a = { ...r, width: horizontal ? first : r.width, height: horizontal ? r.height : first };
     const b = { x: r.x + (horizontal ? first + gap : 0), y: r.y + (horizontal ? 0 : first + gap),
@@ -122,6 +123,7 @@ function partition(region, count, rng) {
 // At 80 columns this exactly reproduces the planning position. At larger widths
 // fragments retain their own proportions while the gaps between them expand.
 export function fragmentAnchor(rect, x = 0) {
+  if (rect.fixed) return left(rect.x + x);
   const at = Math.round((rect.x + (rect.width - 1) / 2) * 1000 / 78);
   return anchor(at, rect.x + x - Math.floor(at * 78 / 1000));
 }
@@ -136,7 +138,7 @@ function decorate(cells, config, rng) {
     } else {
       let glyph;
       if (cell.kind === 'mark') glyph = tones[cell.tone];
-      else if (cell.kind === 'pixel') glyph = '░▒▓█'[cell.level];
+      else if (cell.kind === 'pixel') glyph = cell.eighths ? '▁▂▃▄▅▆▇█'[cell.level] : '░▒▓█'[cell.level];
       else if ((cell.bits & 48) === 48) glyph = '╳';
       else if (cell.bits & 48) glyph = cell.bits & 16 ? '╱' : '╲';
       else glyph = cell.bits ? materials[config.material][cell.bits] : '·';
@@ -274,6 +276,29 @@ function evolvingSeries(shared, width, height, complexity, rng) {
   return { tree: group(...children), generations };
 }
 
+// On one or two rows, a sampled contour can collapse to a flat rule.
+// Quantize its height to eighths of a cell. Echo the period and phase across
+// disjoint pieces, varying each envelope with the piece's own stream.
+function relief(rect, rng, shared, config) {
+  const pixels = [];
+  const tilt = rng.next() * 0.3 - 0.15;
+  const frequency = 1 + Math.floor(config.complexity / 3);
+  const phase = rng.next() * Math.PI;
+  for (let x = 0; x < rect.width; x++) {
+    const t = (x + 0.5) / rect.width;
+    const a = (x + rect.x) * Math.PI * 2 / shared.period + shared.phase;
+    const ripple = Math.sin(a * frequency + phase) * 0.12;
+    const envelope = 0.36 + 0.64 * Math.sin(t * Math.PI);
+    const value = (0.3 + config.density * 0.6 + Math.sin(a) * 0.32 + ripple + tilt * t) * envelope;
+    let remaining = clamp(Math.round(value * rect.height * 8), 1, rect.height * 8);
+    for (let y = rect.height - 1; remaining > 0; remaining -= 8, y--) {
+      pixels.push({ op: 'pixel', x, y, level: Math.min(8, remaining) - 1, eighths: true,
+        ink: remaining > 8 ? 1 : t < 0.38 ? 2 : t < 0.76 ? 3 : 4 });
+    }
+  }
+  return group(...pixels);
+}
+
 // Arrangement and each logical fragment own separate streams. Replacing one
 // fragment seed cannot consume another fragment's geometry or detail choices.
 // Mirrored partners are one logical fragment and therefore remain a true pair.
@@ -283,11 +308,16 @@ function assembleEvolved(config) {
   const layout = random(layoutSeed, 'structure:assembly:layout');
   const vocabulary = random(layoutSeed, 'structure:assembly:vocabulary');
   const shared = deriveMotif(config.motifSeed ?? config.seed);
-  const artHeight = height - 1, width = clamp(Math.round(76 * spread), 12, 76);
-  const focus = layout.pick([0, 0, 0.5, 1, 1, layout.next()]);
+  const artHeight = height - 1, width = config.stripWidth ?? clamp(Math.round(76 * spread), 12, 76);
+  const compact = config.stripWidth || config.band && artHeight <= 3;
+  const focus = compact ? 0 : layout.pick([0, 0, 0.5, 1, 1, layout.next()]);
   const mirrored = symmetry === 'mirror';
-  const zone = { x: 1 + Math.round((76 - width) * (mirrored ? 0.5 : focus)), y: 0, width, height: artHeight };
-  const plan = partition({ ...zone, width: mirrored ? Math.floor((width - 2) / 2) : width }, mirrored ? Math.ceil(fragments / 2) : fragments, layout);
+  const origin = config.stripWidth ? 0 : 1 + Math.round((76 - width) * (mirrored && !compact ? 0.5 : focus));
+  const zone = { x: origin, y: 0, width, height: artHeight };
+  const profile = random(config.motifSeed, 'structure:assembly:relief');
+  const wave = { period: profile.int(6, 19), phase: profile.next() * Math.PI * 2 };
+  const reliefShare = profile.pick([0.25, 0.5, 0.8]);
+  const plan = partition({ ...zone, width: mirrored ? Math.floor((width - 2) / 2) : width }, mirrored ? Math.ceil(fragments / 2) : fragments, layout, !!config.stripWidth);
   const weights = Object.fromEntries(families.map((name) => [name, vocabulary.chance(0.6) ? 0 : vocabulary.int(1, 5)]));
   if (!Object.values(weights).some(Boolean)) weights[vocabulary.pick(families)] = 3;
   const pieces = [], raster = [];
@@ -296,15 +326,28 @@ function assembleEvolved(config) {
     const seed = config.fragmentSeeds?.[fragmentId] ?? `${config.seed}/${fragmentId}`;
     if (typeof seed !== 'string' || !seed.length || seed.length > 512) throw new Error('Fragment seed must contain 1–512 characters.');
     const structure = random(seed, 'structure:assembly:fragment');
-    const w = layout.int(Math.max(2, Math.ceil(region.width * 0.55)), region.width);
-    const h = layout.int(Math.max(1, Math.ceil(region.height * 0.5)), region.height);
+    const w = config.stripWidth ? region.width : layout.int(Math.max(2, Math.ceil(region.width * (compact ? 0.82 : 0.55))), region.width);
+    const h = layout.int(Math.max(1, Math.ceil(region.height * (compact ? 0.8 : 0.5))), region.height);
     const rect = { x: region.x + layout.int(0, region.width - w), y: region.y + layout.int(0, region.height - h), width: w, height: h };
-    const useMotif = structure.chance(0.55);
+    if (compact && width <= 40) rect.fixed = true;
+    const useRelief = compact && structure.chance(reliefShare);
+    const useMotif = !useRelief && structure.chance(0.55);
     const evolved = useMotif ? evolvingSeries(shared, w, h, complexity, structure) : null;
     // Cuts and thinning may leave an intentional void. The reservation survives
     // local rerolls even when no painted cells remain inside this fragment.
-    const tree = clipped(evolved?.tree ?? motif(w, h, 2 + complexity * 2, structure, weights, config.density), w, h);
-    const piece = { id: pieces.length, fragmentId, seed, rect, tree, source: useMotif ? 'motif' : 'recursive', ...(evolved ? { generations: evolved.generations } : {}) };
+    const child = useRelief ? relief(rect, structure, wave, config) : evolved?.tree ?? motif(w, h, 2 + complexity * 2, structure, weights, config.density);
+    let tree = clipped(child, w, h);
+    let source = useRelief ? 'relief' : useMotif ? 'motif' : 'recursive';
+    // At one cell high, a cut can erase almost the entire motif. Recover
+    // its reservation with an eighth-cell contour from this fragment's seed.
+    if (config.stripWidth && !useRelief) {
+      const marks = [...rasterize(tree).values()].filter((c) => c.kind !== 'text');
+      if (marks.length < Math.max(2, w * 0.55)) {
+        tree = clipped(relief(rect, structure, wave, config), w, h);
+        source = 'relief';
+      }
+    }
+    const piece = { id: pieces.length, fragmentId, seed, rect, tree, source, ...(source === 'motif' ? { generations: evolved.generations } : {}) };
     pieces.push(piece);
     if (mirrored) pieces.push({ ...piece, id: pieces.length, mirrored: true,
       rect: { ...rect, x: 2 * zone.x + zone.width - rect.x - w },
@@ -368,7 +411,7 @@ function assembleEvolved(config) {
   const pair = inputDetail.pick(alphabets[config.alphabet].pairs);
   const label = pair[0] + config.label + pair[1];
   const input = expression(inputDetail, config.alphabet, 3, 2), inputText = renderExpression(input);
-  scene.text(outputRows, left(), label, 2).text(outputRows, left(label.length + 1), inputText, 4);
+  if (!config.band && !config.stripWidth) scene.text(outputRows, left(), label, 2).text(outputRows, left(label.length + 1), inputText, 4);
   const right = expression(inputDetail, config.alphabet, 11, 4);
   const rightPrompt = random(layoutSeed, 'structure:assembly:right').chance(config.version >= 8 ? 0.1 : 0.65) ? renderExpression(right) : '';
   return {

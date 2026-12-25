@@ -44,7 +44,7 @@ export function flatten({ scene, cursor }, width) {
   // Hugging parts belong to one live reservation; any overpaint drops them.
   const paint = (row, from, to, text, ink, mask = 0, role = undefined, live = undefined) => {
     if (!rows[row] || !text.length) return;
-    rows[row] = overlay(rows[row], from, to, width, ({ parts, pad, ...old }) => mask
+    rows[row] = overlay(rows[row], from, to, width, ({ parts, pad, flow, purpose, ...old }) => mask
       ? { ...old, text: chars(text)[old.edges | mask], origin: from,
         ink: typeof old.ink === 'number' && typeof ink === 'number' ? Math.max(old.ink, ink) : ink,
         edges: old.edges | mask, role: undefined }
@@ -68,7 +68,7 @@ export function flatten({ scene, cursor }, width) {
       const shift = run.align === 'right' ? 1 - count : run.align === 'center' ? -Math.floor(count / 2) : 0;
       const from = add(run.x, shift);
       const to = run.end ? add(run.end, shift) : add(from, count);
-      paint(run.row, from, to, run.text, run.ink, 0, run.role, run.parts && { parts: run.parts, pad: run.pad });
+      paint(run.row, from, to, run.text, run.ink, 0, run.role, run.parts ? { parts: run.parts, pad: run.pad, ...(run.flow ? { flow: true } : {}) } : run.purpose === 'input' && { purpose: 'input' });
     }
   }
   return rows.map((spans, row) => {
@@ -76,10 +76,12 @@ export function flatten({ scene, cursor }, width) {
       spans = spans.filter((s) => value(s.from, width) < cursor).map((s) => value(s.to, width) > cursor ? { ...s, to: x(0, cursor) } : s);
     } else {
       while (spans.length) {
-        const last = spans.at(-1), text = textAt(last, width);
+        const last = spans.at(-1);
         // Spaces are visible material inside a filled tile; slots reserve cells
         // even when their eventual dynamic value is shorter than the capacity.
         if (last.role || typeof last.ink === 'object' && last.ink.bg != null) break;
+        if (last.text === ' ') { spans.pop(); continue; }
+        const text = textAt(last, width);
         const trailing = chars(text).length - chars(text.trimEnd()).length;
         if (trailing === chars(text).length) { spans.pop(); continue; }
         if (trailing) last.to = add(last.to, -trailing);
@@ -90,7 +92,7 @@ export function flatten({ scene, cursor }, width) {
     const merged = [];
     for (const span of spans) {
       const previous = merged.at(-1);
-      if (previous && previous.role === span.role && (!span.role || equal(previous.origin, span.origin)) && JSON.stringify(previous.ink) === JSON.stringify(span.ink) && previous.text === span.text && equal(previous.to, span.from)
+      if (previous && previous.purpose === span.purpose && previous.role === span.role && (!span.role || equal(previous.origin, span.origin)) && JSON.stringify(previous.ink) === JSON.stringify(span.ink) && previous.text === span.text && equal(previous.to, span.from)
         && (chars(span.text).length === 1 || equal(previous.origin, span.origin))) previous.to = span.to;
       else merged.push({ ...span });
     }
@@ -108,4 +110,4 @@ export function spanLiteral(span) {
   return Array.from({ length: count }, (_, i) => pattern[((start + i) % pattern.length + pattern.length) % pattern.length]).join('');
 }
 
-export const spanKey = (span) => `${key(span.from)}/${key(span.to)}/${key(span.origin)}/${JSON.stringify(span.ink)}/${span.role ?? ''}/${span.text}${span.parts ? JSON.stringify([span.parts, span.pad]) : ''}`;
+export const spanKey = (span) => `${span.purpose ?? ''}/${key(span.from)}/${key(span.to)}/${key(span.origin)}/${JSON.stringify(span.ink)}/${span.role ?? ''}/${span.text}${span.parts ? JSON.stringify([span.parts, span.pad, span.flow]) : ''}`;

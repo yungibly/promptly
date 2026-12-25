@@ -12,8 +12,8 @@
 export const engines = {
   surface: { rows: [1, 3], heights: [1, 2, 2, 3], footprint: [1, 2, 2, 2, 3], controls: true, compact: true, weight: 1, since: 6 },
   prompt: { rows: [1, 3], heights: [1, 2, 2, 3], footprint: [1, 2, 2, 2, 3], controls: true, compact: true, weight: 1, since: 6 },
-  assembly: { rows: [2, 12], heights: [2, 3, 4, 6, 8, 12], footprint: [2, 2, 2, 3, 3, 3, 3, 4], extent: [0.15, 0.5], controls: true, band: true, weight: 0.45, since: 6 },
-  network: { rows: [4, 12], heights: [4, 4, 5, 6, 8, 12], footprint: [4, 4, 4, 5], controls: false, band: true, weight: 0.7, since: 6 },
+  assembly: { rows: [1, 12], legacyMin: 2, heights: [2, 3, 4, 6, 8, 12], footprint: [2, 2, 2, 3, 3, 3, 3, 4], extent: [0.15, 0.5], controls: true, band: true, weight: 0.45, since: 6 },
+  network: { rows: [1, 12], legacyMin: 4, heights: [4, 4, 5, 6, 8, 12], footprint: [4, 4, 4, 5], controls: false, band: true, weight: 0.7, since: 6 },
   // Version-8 systems: one generative idea each, placing their own live text.
   // One to three rows is their primary form; taller forms remain for --height.
   field: { rows: [1, 8], heights: [1, 2, 3, 3, 4, 5, 6, 8], footprint: [1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4], controls: true, weight: 1, since: 8 },
@@ -38,5 +38,11 @@ export function pickEngine(rng, candidates, version) {
   return eligible.at(-1);
 }
 
-// The automatic row budget for a resolved engine and recipe version.
-export const footprint = (name, version) => version >= 8 ? engines[name].footprint : engines[name].heights;
+// Version 9 has a single-row form in every family. Only --height can
+// select taller art. Earlier recipe versions keep their original limits.
+export function rowRange(name, version) {
+  const { rows, legacyMin } = engines[name];
+  return version < 9 && legacyMin ? [legacyMin, rows[1]] : rows;
+}
+
+export const footprint = (name, version) => version >= 9 ? [1] : version >= 8 ? engines[name].footprint : engines[name].heights;

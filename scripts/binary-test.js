@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
+import { engineNames } from '../src/engines.js';
 import { createDesign, recipe } from '../src/design.js';
 import { compile } from '../src/compile.js';
 import { createExplorerState, explorerAction, explorerFragments } from '../src/exploration.js';
@@ -33,7 +34,7 @@ try {
   assert.equal(random.stderr, '');
   assert.match(random.stdout, /# Promptly/);
   let checks = 3;
-  for (const engine of ['surface', 'prompt', 'network', 'assembly']) {
+  for (const engine of engineNames()) {
     const args = ['--seed', 'standalone', '--engine', engine, '--complexity', '8', '--label', 'finn'];
     const emitted = run(args, { ...environment, PATH: '/no-external-runtime' });
     assert.equal(emitted.stderr, '');
@@ -50,6 +51,9 @@ try {
     assert.match(displayed.stdout, /\x1b\[/, 'local .env must not turn off preview colors');
     checks += 6;
   }
+  const failure = run(['preview', '--seed', 'clock', '--clock', '--status', '42', '--width', '90'], { ...environment, NO_COLOR: '1' });
+  assert.match(failure.stdout, /! +exit 42  \d{2}:\d{2}/);
+  checks++;
   // Unicode previews need UTF-8. The explicit ASCII fallback must also work
   // in byte-oriented environments, including Homebrew's test sandbox.
   const ascii = run(['--seed', 'homebrew', '--engine', 'prompt', '--label', 'brew', '--glyphs', 'ascii']);

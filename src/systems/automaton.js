@@ -1,3 +1,4 @@
+import { miniature } from './miniature.js';
 import { Scene } from '../scene.js';
 import { random } from '../random.js';
 import { ramp, palette, halfBlocks, braille, emit, fixed, clamp, occupied, grid } from './raster.js';
@@ -22,7 +23,58 @@ export function evolve(rule, init, generations, wrap = false) {
   return out;
 }
 
+// A periodic source, evolved on a ring so there is no seam at the edges.
+// Mirror some histories at their base to close the growing triangles. The
+// quarter blocks keep a two-by-two neighbourhood visible even on one line.
+function lattice({ width, rows, rng, inks, density, fragments, weight, detail, symmetry }) {
+  const fine = rows === 1 && rng.chance(0.28);
+  const w = width * 2, h = rows * (fine ? 4 : 2);
+  const kind = rows > 1 && rng.chance(0.55) ? 'crystals' : fine ? 'filament' : 'triangles';
+  const generations = kind === 'crystals' ? rows : h;
+  const mirror = symmetry === 'mirror';
+  let rule, history;
+  // Avoid dead rows, solid bars and long holes. The last candidate is an
+  // alternating point and triplet pattern that survives at every scale.
+  for (let attempt = 0; attempt <= 12; attempt++) {
+    const last = attempt === 12;
+    const period = last ? 4 : clamp(Math.round(w / (fragments + 1) + rng.int(-3, 2)), 4, rng.int(6, 13));
+    const source = Array(period).fill(0);
+    source[0] = 1;
+    if (!last) for (let i = rng.int(2, 4); i < period - 1; i += rng.int(2, 4)) {
+      source[i] = 1;
+      if (rng.chance(density * detail)) source[i + 1] = 1;
+    }
+    rule = last ? 150 : rng.pick(detail > 0.6 ? [30, 54, 86, 110, 124] : [18, 22, 90, 126, 150]);
+    const warmup = last ? 0 : rng.int(0, 3);
+    const roll = last ? 0 : rng.int(0, period - 1);
+    history = evolve(rule, source, generations + warmup, true).slice(warmup).map((row) =>
+      Array.from({ length: w }, (_, x) => row[((mirror ? Math.min(x, w - 1 - x) : x) + roll) % period]));
+    if (kind === 'crystals') history.push(...[...history].reverse());
+    const mass = history.flat().filter(Boolean).length / (w * h);
+    const holes = history[0].map((_, x) => history.some((row) => row[x]) ? '1' : '0').join('');
+    const varies = history.some((row) => row.slice(2).some((value, x) => value !== row[x]));
+    const gaps = holes.startsWith('00') || holes.endsWith('00') || holes.includes('000');
+    if (varies && !gaps && mass > 0.24 && mass < 0.69 && history.every((row) => row.includes(1) && row.includes(0))) break;
+  }
+  const steps = 4 + Math.round(detail * 6);
+  const colors = ramp([inks.b, inks.light, inks.a], steps);
+  if (fine) {
+    const dots = history.map((line) => line.map((bit, x) => bit ? colors[Math.round((steps - 1) * x / (w - 1))] : null));
+    return { kind, rule, cells: braille(dots) };
+  }
+  const cells = Array.from({ length: rows }, (_, y) => Array.from({ length: width }, (_, x) => {
+    const a = history[2 * y], b = history[2 * y + 1], i = x * 2;
+    const bits = a[i] | a[i + 1] << 1 | b[i] << 2 | b[i + 1] << 3;
+    const ch = ' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█'[bits];
+    const fg = colors[Math.round((steps - 1) * (x + y) / (width + rows - 2))];
+    if (weight > 0.68) return { ch, fg, bg: inks.shadow };
+    return bits ? { ch, fg } : null;
+  }));
+  return { kind, rule, cells };
+}
+
 export function automaton(config) {
+  if (config.version >= 9 && config.height <= 3) return miniature(config, lattice);
   // One to three rows: a strip of generations, seeded where the text is.
   if (config.height <= 3) return compact(config, 'automaton', { kinds: ['automaton'] });
   const seed = config.artSeed ?? config.seed;
@@ -37,21 +89,27 @@ export function automaton(config) {
   const textWidth = text.reduce((sum, r) => sum + r.width + 2, -2);
   const fine = material.chance(0.15);
   const px = fine ? 2 : 1, py = fine ? 4 : 2;
-  const rows = height - 1, inputRow = height - 1;
+  const inputRow = height - 1;
   const flow = layout.pick(['down', 'down', 'up', 'right']);
+  const rows = config.version >= 9 && flow === 'up' ? inputRow - 1 : inputRow;
   // Lay out text before the automaton, so its cells are the sources.
   let cols, start = 0;
   if (flow === 'right') {
     const row = layout.int(0, rows - 1);
     start = line(text, row, 1) + 2;
     cols = layout.int(Math.min(79 - start, 24), height <= 5 ? Math.min(79 - start, 32) : 79 - start);
+    if (config.version >= 9) {
+      // Put text after the fixed lattice. A short path can then end the row.
+      start = 0;
+      line(text, row, cols + 1);
+    }
   } else {
     // Up to five rows the strip stays near the text; taller runs may widen.
     if (flow === 'down') line(text, 0, layout.pick([1, 2, 4]));
-    else line(text, inputRow, 1);
+    else line(text, rows, 1);
     cols = layout.int(Math.min(79, Math.max(40, textWidth + 20)), height <= 5 ? Math.min(79, Math.max(40, textWidth + 24)) : 79);
   }
-  const markerX = flow === 'up' ? textWidth + 3 : layout.pick([0, 0, 1]);
+  const markerX = flow === 'up' && config.version < 9 ? textWidth + 3 : layout.pick([0, 0, 1]);
   // The lattice: one cell per sub-pixel column (or per sub-pixel row when time
   // runs rightward). Sources come from the text and the marker positions.
   const seeded = rng.chance(flow === 'right' ? 0.3 : 0.6);
@@ -60,7 +118,7 @@ export function automaton(config) {
   const generations = flow === 'right' ? cols * px : artRows * py;
   const init = Array(width).fill(0);
   if (seeded) {
-    if (flow === 'down') {
+    if (flow === 'down' || config.version >= 9 && flow === 'up') {
       const mode = rng.pick(['center', 'ends', 'span']);
       for (const role of text) {
         const a = role.x * px, b = (role.x + role.width) * px - 1;

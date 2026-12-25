@@ -16,7 +16,7 @@ const unrelated = (design) => Object.fromEntries(['engine', 'height', 'weight', 
 test('fresh default sampling reaches the full complexity range in every procedural engine', () => {
   const levels = Object.fromEntries(engines.map((engine) => [engine, new Set()]));
   const counts = Array(11).fill(0);
-  let compactDetailed = false, tallSimple = false;
+  let compactDetailed = false;
   for (let i = 0; i < 720; i++) {
     const design = createDesign({ seed: `full-range/${i}` });
     assert.equal(design.version, LATEST);
@@ -24,11 +24,12 @@ test('fresh default sampling reaches the full complexity range in every procedur
     levels[design.engine].add(design.complexity);
     counts[design.complexity]++;
     compactDetailed ||= design.height <= 3 && design.complexity >= 9;
-    tallSimple ||= design.height >= 4 && design.complexity <= 2;
+    assert.equal(design.height, 1);
+    assert.equal(design.scene.rows, 1);
   }
   for (const engine of engines) assert.deepEqual([...levels[engine]].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], engine);
   assert.ok(compactDetailed, 'high detail can have a compact row budget');
-  assert.ok(tallSimple, 'a tall row budget can have low complexity');
+  assert.equal(createDesign({ engine: 'network', seed: 'tall', height: 5, complexity: 1 }).height, 5);
   assert.ok(counts.slice(1).every((count) => count > 20), 'sampling must not concentrate around the previous default');
 });
 
@@ -47,8 +48,8 @@ test('explicit modern engines still sample complexity and footprint independentl
       assert.equal(detailed.complexity, 10);
     }
     assert.ok(levels.has(1) && levels.has(10), `${engine}: both complexity extremes`);
-    const expected = [...new Set(table[engine].footprint)].sort((a, b) => a - b);
-    assert.deepEqual([...heights].sort((a, b) => a - b), expected);
+    assert.deepEqual([...heights], [1]);
+    assert.equal(createDesign({ engine, seed: 'opt-in', height: 2 }).height, 2);
   }
 });
 

@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { widthPlan, planAt } from './reflow.js';
+import { inputCue, rightWidgets } from './widgets.js';
 import { recipe } from './design.js';
 import { flatten, distance, coordinate, spanLiteral, spanKey } from './flatten.js';
 import { contrastInk } from './palettes.js';
@@ -17,6 +19,8 @@ function resolveInk(design, ink) {
 }
 
 export function compile(design) {
+  const ellipsis = design.version >= 9 && design.glyphs !== 'ascii' ? '…' : '..';
+  const directory = `%${design.pathDepth || ''}~`;
   const inkColor = (ink) => resolveInk(design, ink);
   const runtime = typeof __PROMPTLY_RUNTIME__ === 'string' ? __PROMPTLY_RUNTIME__ : readFileSync(new URL('./runtime.zsh', import.meta.url), 'utf8');
   const constants = new Map(), frames = [], variants = [], cache = new Map();
@@ -43,10 +47,13 @@ export function compile(design) {
     if (span.role) {
       const width = reservation(span);
       const padding = Array.from({ length: width }, (_, i) => `%${column(span, i + 1)}(l.. )`).join('');
-      return `%${width}<..<${span.role === 'username' ? '%n' : '%~'}%<<${padding}`;
+      return `%${width}<..<${span.role === 'username' ? '%n' : directory}%<<${padding}`;
     }
     const literal = spanLiteral(span);
-    if (literal !== null) return expansionText(literal);
+    if (literal !== null) {
+      const text = expansionText(literal);
+      return span.purpose === 'input' ? inputCue(design, text) : text;
+    }
     const length = distance(span.to, span.from);
     let expression;
     if ([...span.text].length === 1 && !/[\\$`:%]/.test(span.text)) {
@@ -77,14 +84,14 @@ export function compile(design) {
     let minimum = 0, text = '';
     for (const part of span.parts) {
       // A long name keeps its start; a long path keeps its end.
-      const code = part.role === 'username' ? `%${part.width}>..>%n%>>` : part.role ? `%${part.width}<..<%~%<<` : expansionText(part.text);
+      const code = part.role === 'username' ? `%${part.width}>${ellipsis}>%n%>>` : part.role ? `%${part.width}<${ellipsis}<${directory}%<<` : expansionText(part.text);
       text += paint(part.ink, part.role || /[^ ]/.test(part.text)) + code;
       minimum += part.role ? 1 : [...part.text].length;
     }
     // Nothing follows a blank pad at the end of an art row: omit it.
     const textured = Array.isArray(span.pad.ink);
     const blank = !textured && !/[^ ]/.test(span.pad.text) && (typeof span.pad.ink !== 'object' || span.pad.ink.bg == null);
-    if (trailing && blank) return text;
+    if (span.flow || trailing && blank) return text;
     const glyphs = [...span.pad.text].map((glyph) => expansionText(glyph).replace(')', '%)'));
     // A textured pad colors each revealed cell inside its own condition: any
     // of them may be the first to print, so none can rely on its neighbor.
@@ -131,9 +138,13 @@ export function compile(design) {
   }
   // Resolve each supported cell width during generation. Adjacent widths usually
   // share one string plan; only overlay/topology changes add another case.
+  const plans = widthPlan(design);
   for (let width = 1; width <= 1000; width++) {
-    const text = width < 27 ? `%F{${design.colors[4]}}>${width > 1 ? ' ' : ''}%f%b%k`
-      : frame(width < 79 ? design.compact : design, width);
+    const plan = planAt(plans, width);
+    // A fixed scene is compiled once with room past its last cell. Otherwise
+    // an edge coincident with the viewport can turn a literal into a stretch.
+    const text = !plan ? `%F{${design.colors[4]}}${inputCue(design, '>')}${width > 1 ? ' ' : ''}%f%b%k`
+      : plan.fixed ? plan.text ??= frame(plan.composition, 80) : frame(plan.composition, width);
     let index = frames.indexOf(text);
     if (index < 0) { index = frames.length; frames.push(text); }
     const previous = variants.at(-1);
@@ -165,12 +176,13 @@ export function compile(design) {
   const prompt = '${' + (dynamic ? '(e)' : '') + '_promptly_frames[$((_promptly_w=(${COLUMNS:-80}<2?1:${COLUMNS:-80}>1001?1000:${COLUMNS:-80}-1),' + selection + '))]}';
   const chosen = dynamic ? factored : factored.map((text) => text.replace(/\\([\\$`])/g, '$1'));
   return runtime
+    .replace('@@RIGHT_MIN@@', design.version >= 9 ? '48' : '80')
     .replace('@@RECIPE@@', () => JSON.stringify(recipe(design)))
     .replace('@@TEXTS@@', () => [...constants].map(([text, name]) => `typeset -g ${name}=${quoteZsh(text)}`).join('\n'))
     .replace('@@ROWS@@', () => shared.length ? `typeset -ga _promptly_rows=(\n  ${shared.map(quoteZsh).join('\n  ')}\n)\n` : '')
     .replace('@@FRAMES@@', () => chosen.map(quoteZsh).join('\n  '))
     .replace('@@PROMPT@@', () => quoteZsh(prompt))
-    .replace('@@RIGHT@@', () => quoteZsh(design.rightRuns?.length
+    .replace('@@RIGHT@@', () => quoteZsh(design.version >= 9 ? rightWidgets(design) : design.rightRuns?.length
       // A multi-ink accent: each run carries its own palette or literal color.
       ? design.rightRuns.map((run) => `%F{${inkColor(run.ink)}}${promptText(run.text)}`).join('') + '%f'
       : design.rightPrompt ? `%F{${design.colors[1]}}${promptText(design.rightPrompt)}%f` : ''))

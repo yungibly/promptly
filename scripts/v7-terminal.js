@@ -9,9 +9,9 @@ export function testV7({ tui, state, check, eventually, snapshot, output, cells 
   const normalize = (text) => text.split('\n').map((line) => line.trimEnd()).join('\n').trimEnd();
   const submit = (command) => { tui('submit', command); tui('wait', 'idle'); };
   const features = [
-    ...[11, 3, 15, 17].map((i) => createDesign({ seed: `shapes-v7/${i}`, engine: 'surface', height: 2, complexity: 8, weight: 0.9, glyphs: 'powerline' })),
-    ...[8, 343, 2].map((i) => createDesign({ seed: `art-v7/${i}`, engine: 'assembly', height: 5, complexity: 8, weight: 0.8, glyphs: 'powerline', ...(i === 343 ? { connectivity: 1 } : {}) })),
-    ...[4, 1, 2].map((i) => createDesign({ seed: `art-v7/${i}`, engine: 'network', height: 6, complexity: 8, weight: 0.8, glyphs: 'powerline' })),
+    ...[11, 3, 15, 17].map((i) => createDesign({ version: 7, seed: `shapes-v7/${i}`, engine: 'surface', height: 2, complexity: 8, weight: 0.9, glyphs: 'powerline' })),
+    ...[8, 343, 2].map((i) => createDesign({ version: 7, seed: `art-v7/${i}`, engine: 'assembly', height: 5, complexity: 8, weight: 0.8, glyphs: 'powerline', ...(i === 343 ? { connectivity: 1 } : {}) })),
+    ...[4, 1, 2].map((i) => createDesign({ version: 7, seed: `art-v7/${i}`, engine: 'network', height: 6, complexity: 8, weight: 0.8, glyphs: 'powerline' })),
   ];
   tui('resize', '120', '28');
   for (const [index, design] of features.entries()) {
@@ -32,7 +32,7 @@ export function testV7({ tui, state, check, eventually, snapshot, output, cells 
   const gray = ['#707070', '#969696', '#eeeeee', '#bbbbbb', '#d8d8d8', '#ffffff', '#303030'];
   // Two fixed six-seed runs from the original 24-seed review, without ranking or
   // rejecting specimens. Grayscale reveals shape independent of color variety.
-  const consecutive = [...Array(6).keys(), ...Array.from({ length: 6 }, (_, i) => i + 12)].map((i) => createDesign({ seed: `v7-contact/${i}` }));
+  const consecutive = [...Array(6).keys(), ...Array.from({ length: 6 }, (_, i) => i + 12)].map((i) => createDesign({ version: 7, seed: `v7-contact/${i}` }));
   const sheets = [
     { name: 'v7-consecutive-1', title: 'Unselected consecutive seeds 1-6', entries: consecutive.slice(0, 6) },
     { name: 'v7-consecutive-3-normalized', title: 'Unselected consecutive seeds 13-18', entries: consecutive.slice(6), normalized: true },

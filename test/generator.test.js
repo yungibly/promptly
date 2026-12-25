@@ -4,9 +4,10 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { widthPlan, planAt } from '../src/reflow.js';
 import { createDesign, recipe, fromRecipe, mutateDesign } from '../src/design.js';
 import { compile, quoteZsh } from '../src/compile.js';
-import { preview } from '../src/preview.js';
+import { preview, previewFrame } from '../src/preview.js';
 import { engines } from '../src/engines.js';
 
 function zsh(code) {
@@ -47,7 +48,10 @@ test('every engine reflows within the terminal and preserves a short input ancho
       const output = preview(design, { width, color: false });
       const lines = output.trimEnd().split('\n');
       for (const line of lines) assert.ok([...line].length < width, `${engine}, ${width}: ${line}`);
-      assert.equal(lines.length, width < 28 ? 1 : width < 80 ? 2 : design.scene.rows);
+      const plan = planAt(widthPlan(design), width - 1);
+      assert.equal(lines.length, plan?.composition.scene.rows ?? 1);
+      if (width >= 80) assert.equal(lines.length, design.scene.rows);
+      if (width < 28) assert.equal(lines.length, 1);
       assert.ok(lines.at(-1).length > 0);
       assert.doesNotMatch(output, /[\x00-\x09\x0b-\x1f\x7f]/);
     }
@@ -59,7 +63,9 @@ test('the input cursor follows the left marker with exactly one space', () => {
     const design = createDesign({ engine, seed: 'input' });
     const output = zsh(`COLUMNS=120\n${compile(design)}\nprint -rP -- "$PROMPT"\n`);
     const plain = output.replace(/\x1b\[[0-9;]*m/g, '');
-    assert.equal([...plain.split('\n').at(-2)].length, design.cursor);
+    const { cursor } = previewFrame(design, { width: 120 });
+    assert.equal([...plain.split('\n').at(-2)].length, cursor);
+    assert.ok(cursor <= design.cursor);
     assert.match(plain, /[^ ] \n$/);
   }
 });

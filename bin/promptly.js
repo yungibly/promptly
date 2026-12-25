@@ -8,44 +8,52 @@ import { preview } from '../src/preview.js';
 import { engines } from '../src/engines.js';
 import { palettes } from '../src/palettes.js';
 import { randomSeed } from '../src/random.js';
-import { curate } from '../src/quality.js';
+import { curate, quality } from '../src/quality.js';
+import { widgetList } from '../src/widgets.js';
 import { materials, alphabets } from '../src/ornaments.js';
 import { gallery } from '../src/gallery.js';
 import packageInfo from '../package.json' with { type: 'json' };
 
 const help = `
   P R O M P T L Y
-  A generative art instrument for your shell.
+  One-line zsh prompts with live paths and command feedback.
 
   promptly [options]               Print a fresh, sourceable zsh prompt to stdout
   promptly | pbcopy                Copy it to the clipboard on macOS
-  promptly > prompt.zsh            Save it; then source ./prompt.zsh
+  promptly > prompt.zsh            Save it, then source ./prompt.zsh
   source <(promptly)               Try a fresh prompt immediately in zsh
 
   promptly preview [options]       Render a design using its actual zsh runtime
-  promptly gallery [options]       Explore a collection of diverse specimens
+  promptly gallery [options]       Compare designs and find a seed to keep
   promptly explore [options]       Reroll, pin parts, compare favorites, export a winner
   promptly export [options]        Write a standalone, sourceable .zsh prompt
-  promptly inspect [options]       Print a recipe, or --program for its derivation
+  promptly inspect [options]       Print a recipe, or --program for details and quality checks
   promptly mutate [options]        Vary a recipe while preserving its art direction
   promptly styles                 List engines, palettes, materials, and alphabets
 
-  --seed TEXT                     Repeatable seed; random when omitted
+  --seed TEXT                     Repeatable seed, random when omitted
   --engine auto|surface|prompt|assembly|network|field|tiles|automaton|growth|plot
                                   Mixed exploration by default, or focus one engine
   --palette NAME                  generated (default), or a named color collection
+  --background dark|light         Tune contrast for your terminal (default dark)
   --color-seed TEXT               Resample color relationships independently
+  --widgets LIST                  status,jobs (default), clock, clock12, host,
+                                  history, level, or none to hide everything
+  --clock                         Add a 24-hour clock on the right
+  --status N                      Preview exit status 0–255 (preview or gallery)
   --weight 0..1                   Visual mass, independently sampled by default
-  --complexity 1..10               Growth/detail budget (sampled; classic: 1..5, default 3)
+  --complexity 1..10               Growth/detail budget (random by default)
   --material NAME                 rounded, square, double, heavy, dashed
   --alphabet NAME                 geometric, punctuation, technical, granular, runic
   --symmetry none|mirror           Reflect the composition, or keep it asymmetric
-  --height 1..12                   Row budget: surface/prompt 1–3, assembly 2–12, network 4–12, systems up to 8
-  --spread 0..1                    Extent/right accents (surface, prompt, assembly)
+  --height 1..12                   One row by default. More rows are opt-in.
+  --spread 0..1                    Extent of the artwork (except network)
   --fragments 1..12                Role-group/repeat or region target
-  --connectivity 0..1              Chance of linking eligible neighbors (often 0)
+  --connectivity 0..1              Link eligible neighbors (except network)
   --density 0.15..0.85             Detail/field density; network occupancy target
   --label TEXT                    Static inscription, up to 20 characters
+  --no-user                       Keep the path and hide your username
+  --path-depth N                  Last N path components, 0 for the full path
   --no-info                       Omit live username and directory (on by default)
   --info                          Enable live information on an older recipe
   --glyphs unicode|ascii|powerline Unicode by default; powerline adds full-height round ends
@@ -63,14 +71,14 @@ const help = `
   --version                       Print the CLI version
   --help                          Show this help
 
-  promptly gallery --seed possibility --complexity 7 --label finn
+  promptly gallery --clock --status 1 --seed possibility
   promptly explore --favorites favorites.json --out winner.zsh
-  promptly --seed moth --out moth.zsh
+  promptly --clock --seed moth --out moth.zsh
   source ./moth.zsh
   promptly_off                    Restore the previous prompt in that shell
 
   Export never edits your shell startup files. The binary needs no Node or Bun
-  installation. Preview and generated prompts use zsh 5.8+. Colors target dark themes.
+  installation. Preview and generated prompts use zsh 5.8+.
 `;
 
 function save(file, content, force) {
@@ -91,7 +99,8 @@ async function main() {
     allowPositionals: true,
     options: {
       seed: { type: 'string' }, palette: { type: 'string' },
-      weight: { type: 'string' }, 'color-seed': { type: 'string' },
+      widgets: { type: 'string' }, clock: { type: 'boolean' }, status: { type: 'string' },
+      background: { type: 'string' }, weight: { type: 'string' }, 'color-seed': { type: 'string' },
       complexity: { type: 'string' }, label: { type: 'string' }, glyphs: { type: 'string' },
       material: { type: 'string' }, alphabet: { type: 'string' }, symmetry: { type: 'string' },
       engine: { type: 'string' }, spread: { type: 'string' }, fragments: { type: 'string' }, connectivity: { type: 'string' },
@@ -99,6 +108,7 @@ async function main() {
       width: { type: 'string' }, count: { type: 'string' }, from: { type: 'string' }, favorites: { type: 'string' },
       variation: { type: 'string' }, out: { type: 'string' },
       force: { type: 'boolean' }, 'no-color': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      'no-user': { type: 'boolean' }, 'path-depth': { type: 'string' },
       info: { type: 'boolean' }, 'no-info': { type: 'boolean' },
       preview: { type: 'boolean' }, version: { type: 'boolean', short: 'v' },
     },
@@ -132,10 +142,23 @@ async function main() {
     if (values.engine === 'network') for (const key of ['spread', 'fragments', 'connectivity']) delete options[key];
   }
   const explorerOptions = {};
+  if (values.status !== undefined && !['preview', 'gallery'].includes(command)) throw new Error('--status is available for preview and gallery.');
+  if (values.widgets !== undefined || values.clock) {
+    const widgets = widgetList(values.widgets ?? base.widgets);
+    if (values.clock && !widgets.includes('clock')) widgets.push('clock');
+    options.widgets = explorerOptions.widgets = widgetList(widgets);
+  }
+  if (values['path-depth'] !== undefined) options.pathDepth = explorerOptions.pathDepth = integer(values['path-depth'], 0, 0, 64, 'Path depth');
+  if (values['no-user']) options.user = explorerOptions.user = false;
+  else if (values.info && base.version >= 9) options.user = explorerOptions.user = true;
   if (values.info && values['no-info']) throw new Error('Choose either --info or --no-info.');
   if (values.info || values['no-info']) options.info = explorerOptions.info = !!values.info;
-  for (const key of ['seed', 'palette', 'complexity', 'label', 'glyphs', 'engine', 'material', 'alphabet', 'symmetry', 'height', 'density', 'spread', 'fragments', 'connectivity', 'weight']) {
+  for (const key of ['seed', 'palette', 'background', 'complexity', 'label', 'glyphs', 'engine', 'material', 'alphabet', 'symmetry', 'height', 'density', 'spread', 'fragments', 'connectivity', 'weight']) {
     if (values[key] !== undefined) options[key] = explorerOptions[key] = values[key];
+  }
+  if (values.background !== undefined && values.background !== base.background) {
+    delete options.colors;
+    delete options.colorProgram;
   }
   if (values['color-seed'] !== undefined) {
     options.colorSeed = explorerOptions.colorSeed = values['color-seed'];
@@ -146,11 +169,11 @@ async function main() {
   // Without a seed, roll several and keep the strongest of the first roll's
   // engine. Explicit seeds and saved recipes are always reproduced exactly.
   const design = options.seed === undefined
-    ? curate((seed) => createDesign({ ...options, seed }), Array.from({ length: 6 }, randomSeed))
+    ? curate((seed) => createDesign({ ...options, seed }), Array.from({ length: 6 }, randomSeed), options)
     : createDesign(options);
   const width = integer(values.width, Math.min(1000, Math.max(10, process.stdout.columns || 100)), 10, 1000, 'Width');
   const color = !values['no-color'] && process.env.NO_COLOR === undefined;
-  const renderOptions = { width, color };
+  const renderOptions = { width, color, status: integer(values.status, 0, 0, 255, 'Status') };
 
   if (command === 'explore') {
     const { runExplorer } = await import('../src/explorer.js');
@@ -164,7 +187,7 @@ async function main() {
     else process.stdout.write(source);
   } else if (command === 'inspect' || command === 'mutate') {
     const result = command === 'mutate' ? mutateDesign(design, values.variation ?? randomSeed(), values.scope ?? 'all') : design;
-    const json = JSON.stringify(values.program ? { recipe: recipe(result), ...result.program } : recipe(result), null, 2) + '\n';
+    const json = JSON.stringify(values.program ? { recipe: recipe(result), ...result.program, quality: quality(result) } : recipe(result), null, 2) + '\n';
     if (values.out) save(values.out, json, values.force);
     else process.stdout.write(json);
   } else if (command === 'preview') {
@@ -172,14 +195,17 @@ async function main() {
     process.stdout.write(preview(design, renderOptions));
   } else {
     const count = integer(values.count, 5, 1, 24, 'Count');
-    const faint = (s) => color ? `\x1b[38;2;126;133;151m${s}\x1b[0m` : s;
-    const title = color ? '\x1b[38;2;220;232;230mP R O M P T L Y\x1b[0m' : 'P R O M P T L Y';
-    process.stdout.write(`\n  ${title}  ${faint('/  field specimens')}\n`);
-    process.stdout.write(faint(`  Seed ${JSON.stringify(design.seed)} · ${width} columns · ${design.glyphs}\n`));
+    const light = design.background === 'light';
+    const tone = light ? '80;91;108' : '165;177;196';
+    const faint = (s) => color ? `\x1b[38;2;${tone}m${s}\x1b[0m` : s;
+    const title = color ? '\x1b[1mP R O M P T L Y\x1b[0m' : 'P R O M P T L Y';
+    const context = [`${width} columns`, design.glyphs, ...(design.widgets ?? []), renderOptions.status && `exit ${renderOptions.status}`].filter(Boolean).join('  /  ');
+    process.stdout.write(`\n  ${title}    ${faint(context)}\n`);
     const specimens = gallery({ ...options, seed: design.seed }, count);
     for (const [i, specimen] of specimens.entries()) {
-      const direction = specimen.style === 'compose' ? `${specimen.engine} / ${specimen.material} / ${specimen.alphabet}` : specimen.style;
-      process.stdout.write(`\n${faint(`  ${String(i + 1).padStart(2, '0')}  ${direction} / ${JSON.stringify(specimen.seed)}`)}\n\n`);
+      const number = String(i + 1).padStart(2, '0');
+      const caption = `${number}   ${specimen.engine.padEnd(10)}  --seed ${JSON.stringify(specimen.seed)}`;
+      process.stdout.write(`\n${faint(caption)}\n`);
       process.stdout.write(preview(specimen, renderOptions));
     }
     process.stdout.write('\n');

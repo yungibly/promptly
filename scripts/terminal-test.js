@@ -4,9 +4,10 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { userInfo } from 'node:os';
-import { createDesign, fromRecipe } from '../src/design.js';
+import { engineNames } from '../src/engines.js';
+import { createDesign, fromRecipe, recipe } from '../src/design.js';
 import { compile, quoteZsh } from '../src/compile.js';
-import { preview } from '../src/preview.js';
+import { preview, previewFrame } from '../src/preview.js';
 import { gallery, signature } from '../src/gallery.js';
 import { compile as legacy } from '../test/fixtures/legacy-compile.js';
 import { testExplorer } from './explorer-terminal.js';
@@ -162,29 +163,73 @@ try {
   const specimens = gallery({ seed: 'possibility', complexity: 8 }, 8);
   check(new Set(specimens.map((specimen) => specimen.engine)).size === specimens.length, 'mixed gallery repeated a family before showing the others');
   for (const [i, specimen] of specimens.entries()) {
+    const { cursor } = previewFrame(specimen, { width: 120 });
     const file = `${output}/specimen-${i + 1}.zsh`;
     writeFileSync(file, compile(specimen));
     submit(`source ${quoteZsh(file)}; clear`);
-    check(state().cursor.x === specimen.cursor && state().cursor.y === specimen.scene.rows - 1, `${specimen.seed}: cursor drifted`);
+    check(state().cursor.x === cursor && state().cursor.y === specimen.scene.rows - 1, `${specimen.seed}: cursor drifted`);
     check(normalize(state().text) === normalize(preview(specimen, { width: 120, color: false })), `${specimen.seed}: preview differs from actual prompt`);
     snapshot(`specimen-${i + 1}`);
   }
   // Exercise a one-row prompt as an actual editable shell, including RPROMPT
   // clearance and long input. Gallery parity alone cannot establish this.
   const single = createDesign({ engine: 'prompt', seed: 'single-entry', height: 1, complexity: 10, label: 'finn' });
+  const singleCursor = previewFrame(single, { width: 120 }).cursor;
   writeFileSync(`${output}/single.zsh`, compile(single));
   submit(`source ${quoteZsh(`${output}/single.zsh`)}; clear`);
-  check(state().cursor.x === single.cursor && state().cursor.y === 0, 'single-row input anchor drifted');
+  check(state().cursor.x === singleCursor && state().cursor.y === 0, 'single-row input anchor drifted');
   tui('type', `echo ${'x'.repeat(150)}`);
   settle();
-  check(state().cursor.y === 1 && state().cursor.x === (single.cursor + 155) % 120, 'single-row wrapping drifted');
+  check(state().cursor.y === 1 && state().cursor.x === (singleCursor + 155) % 120, 'single-row wrapping drifted');
   press('Ctrl+C', 'Ctrl+L');
   submit('echo ready');
   check(state().text.includes('\nready\n'), 'single-row command failed');
   tui('type', 'echo next');
   snapshot('compact-in-use');
   press('Ctrl+C');
-  console.log('PASS compact entry/editing plus all four procedural families');
+  console.log('PASS compact entry/editing plus mixed procedural families');
+
+  const live = createDesign({ seed: 'spore', widgets: 'status,jobs,clock' });
+  writeFileSync(`${output}/widgets.zsh`, compile(live));
+  submit(`source ${quoteZsh(`${output}/widgets.zsh`)}; clear; (exit 42)`);
+  const errorLine = state();
+  check(errorLine.cursor.y === 0 && /! +exit 42  \d\d:\d\d/.test(errorLine.text), 'missing failure marker, status or clock');
+  check(errorLine.cursor.x === previewFrame(live, { width: 120, status: 42 }).cursor, 'failure marker moved input');
+  snapshot('widgets');
+  tui('type', 'echo ' + 'x'.repeat(93)); settle();
+  check(!state().text.includes('exit 42') && state().text.includes('! echo'), 'long input must displace right-side details');
+  press('Ctrl+U');
+  submit('true');
+  const lastLine = () => state().text.trimEnd().split('\n').at(-1);
+  check(!lastLine().includes('!') && /\d\d:\d\d$/.test(lastLine()), 'failure cue persisted after success');
+  submit('sleep 30 &');
+  check(lastLine().includes('1 job '), 'background job count missing');
+  snapshot('widgets-jobs');
+  submit('kill $!; wait $!; true');
+  check(!lastLine().includes('job'), 'finished job count persisted');
+  submit('clear; false');
+  tui('type', 'echo ok'); settle();
+  for (const width of [60, 40, 28, 18, 120]) {
+    tui('resize', String(width), '24'); settle();
+    const expected = previewFrame(live, { width, status: 1, command: 'echo ok', color: false });
+    check(state().cursor.x === expected.cursor + 7, `inline resize ${width}: cursor drift`);
+    // Reflow may keep a piece of the previous screen in scrollback.
+    press('Ctrl+L');
+    const now = state();
+    check(now.cursor.y === 0, `inline resize ${width}: unexpected second row`);
+    check(normalize(now.text).replace(/\d\d:\d\d$/, 'clock') === normalize(expected.text).replace(/\d\d:\d\d$/, 'clock'), `inline resize ${width}: unexpected feedback`);
+    snapshot(`widgets-${width}`);
+  }
+  press('Enter');
+  check(state().text.includes('\nok\n'), 'command lost on resize');
+  const leaf = createDesign({ seed: 'leaf', user: false, pathDepth: 1, widgets: 'status,clock12' });
+  writeFileSync(`${output}/directory-only.zsh`, compile(leaf));
+  submit(`source ${quoteZsh(`${output}/directory-only.zsh`)}; clear`);
+  const directoryOnly = previewFrame(leaf, { width: 120, color: false });
+  check(state().cursor.x === directoryOnly.cursor && state().cursor.y === 0, 'directory-only cursor drift');
+  check(state().text.includes('promptly') && !state().text.includes('/promptly'), 'directory-only path depth ignored');
+  snapshot('directory-only');
+  console.log('PASS status, clock, jobs, right-side clearance and single-row resize');
 
   // Identity slots must update through native prompt expansion after cd, without
   // regenerating or re-sourcing the exported prompt. Preview uses this same file.
@@ -259,19 +304,20 @@ try {
     engine: 'surface', seed: `relations/${i + 1}`, complexity: 3, glyphs: 'powerline',
   }));
   for (const [i, specimen] of consecutive.entries()) {
+    const { cursor } = previewFrame(specimen, { width: 120 });
     const file = `${output}/relations-${i + 1}.zsh`;
     writeFileSync(file, compile(specimen));
     submit(`source ${quoteZsh(file)}; clear`);
     check(specimen.version >= 7, `${specimen.seed}: consecutive review must exercise the new relation composer`);
-    check(state().cursor.x === specimen.cursor && state().cursor.y === specimen.scene.rows - 1, `${specimen.seed}: relation input anchor drifted`);
+    check(state().cursor.x === cursor && state().cursor.y === specimen.scene.rows - 1, `${specimen.seed}: relation input anchor drifted`);
     check(normalize(state().text) === normalize(preview(specimen, { width: 120, color: false })), `${specimen.seed}: relation preview differs from exported prompt`);
     // Version 8 rails use corners and textures use half-blocks; the quadrant
     // contours of retired version-5 surfaces stay retired.
     check(!/[▗▖▝▘]/u.test(state().text), `${specimen.seed}: fresh compact composition restored filled top/bottom contours`);
     tui('type', 'echo layout');
     settle();
-    check(state().cursor.x === specimen.cursor + 11, `${specimen.seed}: relation editing cursor drifted`);
-    const entry = cells(specimen.cursor, specimen.scene.rows - 1, 11);
+    check(state().cursor.x === cursor + 11, `${specimen.seed}: relation editing cursor drifted`);
+    const entry = cells(cursor, specimen.scene.rows - 1, 11);
     const backdrop = state().colors.background;
     check(entry.every((cell) => cell.bg === 'default' || cell.bg === backdrop), `${specimen.seed}: relation surface entered the command buffer`);
     snapshot(`relations-${i + 1}`);
@@ -302,7 +348,7 @@ try {
       tui('resize', String(width), '24');
       settle();
       press('Ctrl+L');
-      const cursor = width < 80 ? specimen.compact.cursor : specimen.cursor;
+      const cursor = previewFrame(specimen, { width, cwd: wideCwd }).cursor;
       check(state().cursor.x === cursor + 9, `${engine} resize ${width}: input cursor drifted`);
       check(normalize(state().text) === normalize(preview(specimen, { width, color: false, command: 'echo band', cwd: wideCwd })), `${engine} resize ${width}: role band differs from exported preview`);
       snapshot(`live-${engine}-${width}`);
@@ -316,7 +362,7 @@ try {
   // Exercise the actual no-flags path and a reproducible seed-only sequence.
   // Never select this batch for appearance: a run of related results must remain
   // visible. Objective extremes from a wider fixed pool supplement that review.
-  const defaultPool = Array.from({ length: 256 }, (_, i) => {
+  const defaultPool = Array.from({ length: 500 }, (_, i) => {
     const specimen = createDesign({ seed: `slot-machine/${i + 1}` });
     const shape = signature(specimen);
     return { specimen, metrics: { rows: specimen.scene.rows, cells: Math.round(shape[2] * specimen.scene.rows * 79), density: shape[2], complexity: specimen.complexity, weight: specimen.weight } };
@@ -336,10 +382,9 @@ try {
     if (existing) existing.labels.push(label);
     else defaultExtremes.set(chosen.specimen.seed, { ...chosen, labels: [label] });
   }
-  check(['prompt', 'surface', 'network', 'assembly'].every((engine) => defaultPool.some(({ specimen }) => specimen.engine === engine)), 'seed-only default pool lost a procedural family');
+  check(engineNames().every((engine) => defaultPool.some(({ specimen }) => specimen.engine === engine)), 'seed-only default pool lost a procedural family');
   check(Array.from({ length: 10 }, (_, i) => i + 1).every((n) => defaultPool.some(({ metrics }) => metrics.complexity === n)), 'seed-only default pool did not reach every complexity');
-  // Version 8 is prompt-scale first: defaults span one to five rows; taller art needs --height.
-  check(defaultPool.some(({ metrics }) => metrics.rows === 1) && defaultPool.some(({ metrics }) => metrics.rows >= 4) && defaultPool.every(({ metrics }) => metrics.rows <= 5), 'seed-only defaults left the prompt-scale footprint');
+  check(defaultPool.every(({ metrics }) => metrics.rows === 1), 'a default roll occupied more than one row');
   check(defaultPool.some(({ metrics }) => metrics.weight < 0.05) && defaultPool.some(({ metrics }) => metrics.weight > 0.95), 'seed-only defaults did not reach both weight extremes');
   const exportDefault = (args) => {
     const result = spawnSync(process.execPath, ['bin/promptly.js', ...args], { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 16 * 1024 * 1024 });
@@ -358,19 +403,20 @@ try {
     defaultLive.push({ ...exportDefault(['--seed', specimen.seed]), name: `default-${specimen.seed.split('/').at(-1)}`, labels });
   }
   for (const { specimen, source, name } of defaultLive) {
+    const { cursor } = previewFrame(specimen, { width: 120 });
     const file = `${output}/${name}.zsh`;
     writeFileSync(file, source);
     submit(`source ${quoteZsh(file)}; clear`);
-    check(state().cursor.x === specimen.cursor && state().cursor.y === specimen.scene.rows - 1, `${specimen.seed}: default input anchor drifted`);
+    check(state().cursor.x === cursor && state().cursor.y === specimen.scene.rows - 1, `${specimen.seed}: default input anchor drifted`);
     check(normalize(state().text) === normalize(preview(specimen, { width: 120, color: false })), `${specimen.seed}: default CLI export differs from preview`);
     check(state().text.includes(userInfo().username) && state().text.includes('promptly'), `${specimen.seed}: default live identity missing`);
     // Keep bracketed-paste handling out of this physical-key editing check.
     press('e', 'c', 'h', 'o', 'Space', 's', 'l', '0', 't');
     press('Left', 'Left', 'Delete');
     press('o', 'Ctrl+E');
-    check(state().cursor.x === specimen.cursor + 9, `${specimen.seed}: default in-line editing drifted`);
+    check(state().cursor.x === cursor + 9, `${specimen.seed}: default in-line editing drifted`);
     const backdrop = state().colors.background;
-    check(cells(specimen.cursor, specimen.scene.rows - 1, 9).every((cell) => cell.bg === 'default' || cell.bg === backdrop), `${specimen.seed}: default paint entered the command buffer`);
+    check(cells(cursor, specimen.scene.rows - 1, 9).every((cell) => cell.bg === 'default' || cell.bg === backdrop), `${specimen.seed}: default paint entered the command buffer`);
     snapshot(name);
     press('Enter');
     check(state().text.includes('\nslot\n'), `${specimen.seed}: default edited command failed`);
@@ -391,7 +437,7 @@ try {
     const lines = ['  P R O M P T L Y  /  relation study', `  ${subtitle}`, ''];
     for (const [i, specimen] of consecutive.entries()) {
       lines.push(`  ${String(i + 1).padStart(2, '0')}  ${specimen.seed}`, '');
-      lines.push(preview(commonColors ? { ...specimen, colors: commonColors } : specimen, { width: 120 }).trimEnd(), '');
+      lines.push(preview(commonColors ? createDesign({ ...recipe(specimen), colors: commonColors }) : specimen, { width: 120 }).trimEnd(), '');
     }
     const sheet = `${output}/${name}.ansi`;
     writeFileSync(sheet, lines.join('\n') + '\n');
@@ -404,14 +450,14 @@ try {
 
   const defaultSheets = [
     ...Array.from({ length: Math.ceil(defaultBatch.length / 6) }, (_, i) => ({ name: `defaults-${i + 1}`, title: `unselected consecutive seeds ${i * 6 + 1}-${Math.min(defaultBatch.length, i * 6 + 6)}`, entries: defaultBatch.slice(i * 6, i * 6 + 6) })),
-    ...Array.from({ length: Math.ceil(defaultExtremes.size / 5) }, (_, i) => ({ name: `default-extremes-${i + 1}`, title: 'objective extremes / fixed 256-seed pool', entries: [...defaultExtremes.values()].slice(i * 5, i * 5 + 5) })),
+    ...Array.from({ length: Math.ceil(defaultExtremes.size / 5) }, (_, i) => ({ name: `default-extremes-${i + 1}`, title: 'objective extremes / fixed 500-seed pool', entries: [...defaultExtremes.values()].slice(i * 5, i * 5 + 5) })),
   ];
   for (const { name, title, entries } of defaultSheets) for (const commonColors of [null, normalizedColors]) {
     const suffix = commonColors ? '-normalized' : '';
     const lines = ['  P R O M P T L Y  /  seed-only defaults', `  ${title} / ${commonColors ? 'fixed grayscale' : 'natural colors'}`, ''];
     for (const { specimen, metrics, labels } of entries) {
       lines.push(`  ${specimen.seed}  |  ${specimen.engine}  |  detail ${metrics.complexity}  |  ${metrics.rows} rows${labels ? `  |  ${labels.join(', ')}` : ''}`, '');
-      lines.push(preview(commonColors ? { ...specimen, colors: commonColors } : specimen, { width: 120 }).trimEnd(), '');
+      lines.push(preview(commonColors ? createDesign({ ...recipe(specimen), colors: commonColors }) : specimen, { width: 120 }).trimEnd(), '');
     }
     const sheet = `${output}/${name}${suffix}.ansi`;
     writeFileSync(sheet, lines.join('\n') + '\n');

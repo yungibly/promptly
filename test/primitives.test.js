@@ -72,14 +72,14 @@ test('composition controls are validated before planning geometry', () => {
     assert.throws(() => createDesign({ seed: 'invalid', ...options }));
   }
   assert.throws(() => createDesign({ complexity: 11 }));
-  assert.throws(() => createDesign({ engine: 'network', height: 2 }));
+  assert.throws(() => createDesign({ version: 8, engine: 'network', height: 2 }));
   assert.throws(() => createDesign({ engine: 'network', spread: 0.5 }));
 });
 
 test('surface overrides and detail mutations leave topology exactly unchanged', () => {
-  const original = createDesign({ seed: 'independent', engine: 'network', complexity: 7 });
+  const original = createDesign({ seed: 'independent', engine: 'network', height: 6, complexity: 7 });
   for (const override of [{ material: 'heavy' }, { alphabet: 'punctuation' }, { palette: 'abyss' }]) {
-    const design = createDesign({ seed: original.seed, engine: 'network', complexity: 7, ...override });
+    const design = createDesign({ seed: original.seed, engine: 'network', height: 6, complexity: 7, ...override });
     assert.deepEqual(design.program.derivation, original.program.derivation);
     assert.equal(design.height, original.height);
     assert.equal(design.symmetry, original.symmetry);
@@ -98,7 +98,7 @@ test('64 seeds grow varied, connected graphs with bounded, replayable recursive 
   const observed = new Set();
   let deepest = 0;
   for (let i = 0; i < 64; i++) {
-    const design = createDesign({ seed: `growth/${i}`, complexity: 8, engine: 'network' });
+    const design = createDesign({ seed: `growth/${i}`, height: 6, complexity: 8, engine: 'network' });
     const { program } = design;
     assert.equal(program.stats.components, 1);
     assert.ok(program.stats.rewrites <= 35);
@@ -124,7 +124,7 @@ test('64 seeds grow varied, connected graphs with bounded, replayable recursive 
 });
 
 test('reflection is a geometric transformation of the generated graph', () => {
-  const design = createDesign({ seed: 'bilateral', symmetry: 'mirror', complexity: 8, engine: 'network' });
+  const design = createDesign({ seed: 'bilateral', symmetry: 'mirror', height: 6, complexity: 8, engine: 'network' });
   const network = new Network(41, design.height - 1);
   for (const step of design.program.derivation) {
     if (step.remove) network.remove(step.remove);

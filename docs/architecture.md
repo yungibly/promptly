@@ -1,5 +1,83 @@
 # Architecture / continuation notes
 
+## Version 9
+
+All nine engines default to one row. The height table in `src/engines.js`
+describes what an explicit request can draw. `footprint` returns `[1]` for
+fresh designs. Versions 6–8 still use their historical bounds and distributions.
+New recipes save `user`, `pathDepth`, `widgets` and `background` alongside the
+resolved drawing, palette and component choices.
+
+### Layout and command entry
+
+- `relations-v9.js` builds a flowing group of live values and optional label.
+  Proposals for caps, joins, textured edges and panels compete for the
+  available cells. Higher complexity can add detail without adding a row.
+- `systems/miniature.js` arranges the type and supplies a small drawing area
+  to field, tiles, automaton, growth or plot. It can put the art on either
+  side, between fields or in a matched pair. Reflections include the dot
+  positions inside braille characters.
+- `strand.js` draws a narrow graph or assembly strip. An inline network joins
+  contacts along a single path. An assembly partitions a strip into regions
+  with independent seeds. If a cut leaves too little material, a contour
+  quantized to eighths of a cell fills the same region. For larger designs,
+  `art-band.js` reserves a text area before graph growth or fragment placement.
+- `reflow.js` plans for usable width, which excludes the last terminal column.
+  A fixed scene can be compiled once as soon as the art, text and editing
+  allowance fit. A split pane uses a shorter live group with a small mark
+  from the same family when space permits. Below 28 columns only the input
+  cue remains. Earlier versions retain the 80-column switch.
+
+A default one-row design reserves at most 40 cells including the marker and
+the space before input. A label can raise the limit to 47. A single
+`Scene.live` group with `flow: true` omits trailing padding. As a result,
+the literals after the group, including the cue, move left when a shorter
+value releases cells. A second fixed live reservation must never follow
+that group. In the scene, `cursor` is the maximum position. For the actual
+position in a working directory use `previewFrame`. It measures native
+prompt width with zero-width `%(l...)` indicators, including on wide paths.
+The preview restores a simulated exit code before expanding each half.
+
+### Shell feedback
+
+`src/widgets.js` maps known widget names to native zsh escapes and rejects
+arbitrary formats. The compiler keeps the one-cell input cue separate
+through flattening so `%(?...)` can change it to `!` on failure. `%?`
+provides the number and `%j` the job count. `%D`, `%m`, `%h` and `%L`
+provide local time, host, history and shell depth. `%1~` through `%64~`
+limit the directory components before zsh applies cell-width truncation.
+Starting at 48 columns, ZLE owns the right prompt and hides it whenever input
+needs the space. All of this happens during native prompt expansion. There are
+no new callbacks or external commands.
+
+The explorer uses the same renderer for the working directory, home after a
+failed command and a 40-column split. The latter two are simulations.
+`t` changes the recipe's clock choice. Preview caching includes the rendering
+options and expires clock entries when a later redraw crosses a minute.
+
+### Sampling and evaluation
+
+Fresh unseeded rolls compare six candidates within the first engine and
+height. Free explorer rerolls try five. A close score within 0.008 of the
+best preserves the earlier candidate, so a small difference in estimated ink
+doesn't systematically suppress a quieter treatment. A specified seed or
+recipe bypasses this comparison.
+
+`measure.js` evaluates a short home path, a project and a deep path at
+79 usable columns. `quality.js` measures the longest internal gaps, clipping,
+repetition, crowding, typing room and balance. The right prompt is excluded
+because it yields to input. `inspect --program` exposes the component costs
+and underlying measurements. Gallery selection balances engine coverage,
+then compares the location, density and subcell shape of the remaining
+choices. Unicode geometry is used for selection across all glyph modes.
+
+The new OKLCH palettes target a dark or light reference background and a
+related surface color. Both references must give at least 4.5:1 contrast
+against the text and accent inks. The user's terminal background is untouched.
+
+The sections below describe the shared pipeline and earlier designs. Historical
+sampling, curation and layout rules remain relevant when replaying old recipes.
+
 ## Pipeline
 
 `seed/options -> engine + footprint sampling -> primitive program -> ornament expressions -> responsive cell scene -> zsh compiler -> standalone prompt`
@@ -28,7 +106,7 @@
 - `src/explorer.js`: optional terminal UI, native zsh previews, explicit favorites
   persistence, and source export. Cursor controls are confined to this CLI UI.
 - `src/role-band.js`: attaches the shared role composer to larger artwork.
-- `src/identity.js`: the narrow (28–79 column) live-field fallback.
+- `src/identity.js`: the legacy narrow (28–79 column) live-field fallback.
 - `src/engines.js`: the engine table: row range, sampled footprints, controls,
   sampling weight, and the first recipe version that samples each engine.
 - `src/chromatic.js`: continuous OKLCH color relationships, gamut mapping, and
@@ -46,14 +124,8 @@
 - `src/measure.js`: rasterizes a flattened design at the 79-cell planning width
   into occupancy, live-role, glyph, and ink grids. Gallery signatures and the
   quality score share it.
-- `src/quality.js`: a cheap coherence score (stray text-like glyphs, thin rows,
-  scattered specks, tall sparse art, one dominant component), meaningful only
-  between designs of the same engine. `curate` keeps the first candidate's
-  engine and returns its best-scoring seed, so curation never shifts the mix.
-- `src/gallery.js`: drops each engine's weakest 40% by quality, balances engine
-  representation, gives tall specimens (over three rows) only their pool share,
-  then deterministically selects distant specimens using geometric features;
-  palettes and alphabets do not substitute for different silhouettes.
+- `src/quality.js` scores each candidate in three path contexts.
+- `src/gallery.js` compares geometry within and across families.
 - `src/compose.js`: the network generator. Starts with a seeded route and recursively
   rewrites its segments using detour, loop, branch, fork, stitch, and repeat. The
   derivation records each operation's parent, depth, paths, and optional removal.
@@ -210,9 +282,9 @@ prompt ornaments appear in about one in ten assembly or network prompts. The
 
 ## Runtime contract
 
-The standalone file needs only zsh builtins. Geometry responds to `COLUMNS`;
-username and current directory use native `%n` and `%~` prompt escapes. It never
-reads time, exit status, Git, or network state. `PROMPT_SUBST` selects precompiled
+The standalone file needs only zsh builtins. Geometry responds to `COLUMNS`.
+The username and current directory use native `%n` and `%~` prompt escapes.
+Version 9 adds the feedback described above. `PROMPT_SUBST` selects precompiled
 strings and evaluates only parameter padding and integer arithmetic. Native prompt
 truncation and `%(l..)` conditions keep live fields inside fixed cell reservations.
 `%N(l..X)` draws X only while fewer than N cells precede it, so the unrolled
@@ -235,7 +307,7 @@ are explicitly expanded once at the leaf. Never insert recipe fields as shell co
 Regression tests compare visible cells and colors against the frozen v0.5.1 zsh
 renderer in `test/fixtures`, including overlapping patterns and shell metacharacters.
 
-Known zsh/terminal behavior: drastic shrinking of a multiline prompt can leave
+Drastic shrinking of a terminal showing a long prompt can leave
 pieces of its previously printed rows above the active prompt as the terminal
 reflows history. The active prompt and editable buffer reflow correctly; Ctrl+L
 repaints a clean screen. We deliberately do not clear the user's visible command
@@ -282,16 +354,13 @@ fragments, and connectivity. Version 4 uses the same control fields for
 `prompt-composition/1`. Version 5 uses `surface-composition/1`. In version 6,
 compact engines use `role-relations/1`, and larger engines
 retain their art with the shared role band. Version 6 records `weight`; generated
-colors store `colors`, `colorSeed`, and `colorProgram`. The optional `info`
-field records live-field behavior; new designs enable it, while version-1–4 recipes
-without the field load with their original static inscriptions. Loading versions
-1–6 still selects their unchanged generators. Fresh designs use version 7, as
-described above. Resolved recipes freeze the engine
-and all sampled controls;
-`auto` is never stored as an unresolved renderer. Regression tests hash the previous
-network and assembly scenes and derivations independently of runtime source.
+colors store `colors`, `colorSeed`, and `colorProgram`. The required `info`
+field records whether to include live fields. Recipes from versions 6–9
+store the resolved engine and sampled controls. Regression tests freeze
+both the old scenes and the compiled zsh. Version 8 fixtures were captured
+on commit `0477b79`.
 
-## Sampling and shared role composition
+## Sampling and shared role composition in versions 6 and 7
 
 The user's correction after the freeform experiment: all of these directions are
 desirable possibilities, but each iteration must not make one look universal.
@@ -515,7 +584,7 @@ lattice and their exact draws.
 A review of 24 uncurated specimens found that large prompts were sums of many
 small independent choices: they differed statistically but looked alike, and art
 avoided the text instead of relating to it. The five systems in `src/systems/`
-each commit a prompt to one idea with a wide parameter range. They are v8-only
+each commit a prompt to one idea with a wide parameter range. They first appeared in version 8 as
 engines in `src/engines.js`; with the footprint weights below they make up a
 little over half of automatic sampling while every earlier family stays
 reachable.
@@ -602,8 +671,8 @@ selection, narrow/wide geometry, ASCII parity, literal shell data, runtime with
 an empty PATH, source/disable lifecycle, width caching, and CLI file replacement.
 Use `npm run examples` to keep `.json` and compiled `.zsh` specimens in sync.
 
-Terminal verification uses the official `tui-test` `0.1.0-beta.5` macOS ARM64
-release with `--backend ghostty`. All commands for a session run in a single
+Terminal verification uses the official `tui-test` `0.1.0-beta.5` release
+with `--backend ghostty`. All commands for a session run in a single
 long-lived test process; in sandboxed tool environments the daemon may be cleaned
 up when its owning tool process exits. The daemon needs permission to create local
 IPC sockets. A clean `ZDOTDIR` prevents loading the user's zshrc.
@@ -613,20 +682,11 @@ variable in the test terminal when capturing color galleries. Screenshot font
 coverage is narrower than some real Ghostty font configurations: the initial
 capture could not draw U+27D0/U+27E1, so replace those with supported diamonds.
 
-## Next experiments
-
-- Prompt scale is the default bar: new ideas should first work at one to three
-  rows next to live text, then scale up. Judge them in uncurated batches.
-- Braille growth and one-row braille traces read as fine dotted lines. A
-  brighter or thicker one-row trace would let growth and plot carry more weight.
-- Right-aligned hugging (padding before the value) would let one-row prompts end
-  in art instead of a leader.
-- Additional transforms: arbitrary rotations with terminal aspect correction,
-  nonlinear deformation, and multiple scales of recursive spatial subdivision.
-- Color-area balancing and light-theme adaptation for unfilled artwork; preserve
-  the generated role relationships and existing text contrast guarantees.
-- Optional slow variation per prompt, only if exported runtime stays self-contained
-  and stable during editing. Do not add background animation or shell indicators.
+For current releases, verify a pool of 500 consecutive seeds, then inspect
+the unselected Ghostty batches and the corresponding grayscale sheets.
+Use `node scripts/showcase.js` with Tuipeek and tui-test installed to capture
+the README examples. The terminal suite also exercises real failures,
+background jobs, active typing, clock formats and narrow panes.
 
 Primary references: [zsh prompt expansion](https://zsh.sourceforge.io/Doc/Release/Prompt-Expansion.html)
 and [tui-test CLI](https://github.com/microsoft/tui-test#cli-reference).
