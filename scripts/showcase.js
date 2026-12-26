@@ -60,9 +60,12 @@ sheet('systems', engines.slice(0, 4).concat('automaton').flatMap((engine) =>
 const peek = (...args) => execFileSync(resolve(process.env.TUIPEEK_BIN || '.tools/tuipeek'), ['-n', session, ...args], { timeout: 15000 });
 const documents = resolve(home, 'Code/personal/Documents');
 mkdirSync(documents, { recursive: true });
+const bashExport = resolve(documents, 'prompt.bash');
+writeFileSync(bashExport, execFileSync(process.execPath, ['bin/promptly.js', 'export', '--shell', 'bash',
+  '--clock', '--seed', 'slot-machine/2']));
 try {
   peek('run', '--size', '90x22', '--cwd', documents, '--env', 'HOME=' + home,
-    process.execPath, resolve('bin/promptly.js'), '--shell', 'bash', '--clock', '--seed', 'slot-machine/2');
+    process.execPath, resolve('bin/promptly.js'), 'edit', bashExport);
   peek('wait', 'Split pane');
   peek('look', '--png', resolve('docs/bash.png'));
   peek('press', 'q');
@@ -70,7 +73,7 @@ try {
 
 try {
   peek('run', '--light', '--size', '84x29', '--cwd', cwd, '--env', 'HOME=' + home,
-    process.execPath, resolve('bin/promptly.js'), '--background', 'light', '--clock', '--seed', 'bells/2', '--engine', 'skyline');
+    process.execPath, resolve('bin/promptly.js'), '--shell', 'zsh', '--background', 'light', '--clock', '--seed', 'bells/2', '--engine', 'skyline');
   peek('wait', 'after exit 1');
   peek('look', '--png', resolve('docs/explorer.png'));
   peek('press', 'i');
@@ -81,7 +84,7 @@ try {
 
 try {
   peek('run', '--size', '82x26', '--cwd', cwd, '--env', 'HOME=' + home,
-    process.execPath, resolve('bin/promptly.js'), '--clock', '--seed', 'ever');
+    process.execPath, resolve('bin/promptly.js'), '--shell', 'zsh', '--clock', '--seed', 'ever');
   peek('wait', 'after exit 1');
   peek('press', 'a');
   peek('wait', 'Browse styles');

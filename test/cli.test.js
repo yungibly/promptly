@@ -9,7 +9,9 @@ import { createDesign, recipe } from '../src/design.js';
 import packageInfo from '../package.json' with { type: 'json' };
 
 const cli = fileURLToPath(new URL('../bin/promptly.js', import.meta.url));
-const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: 15000 });
+const run = (...args) => spawnSync(process.execPath, [cli, ...args], {
+  encoding: 'utf8', timeout: 15000, env: { ...process.env, SHELL: '/bin/zsh' },
+});
 
 test('a piped bare command is sourceable zsh, with no chatter on either output stream', () => {
   const result = run();

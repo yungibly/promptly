@@ -21,7 +21,7 @@ function project(t) {
 }
 
 function cli(args, env = {}) {
-  const r = spawnSync(process.execPath, ['bin/promptly.js', ...args], {
+  const r = spawnSync(process.execPath, ['bin/promptly.js', '--shell', 'zsh', ...args], {
     encoding: 'utf8', timeout: 15000, env: { ...process.env, ...env },
   });
   assert.ifError(r.error);

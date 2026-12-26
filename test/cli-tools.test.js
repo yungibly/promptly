@@ -13,7 +13,7 @@ function cli(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const run = (args, { status = 0, env } = {}) => {
     const result = spawnSync(process.execPath, [resolve('bin/promptly.js'), ...args], {
-      cwd: dir, env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: dir, ...env },
+      cwd: dir, env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: dir, SHELL: '/bin/zsh', ...env },
       encoding: 'utf8', timeout: 15000,
     });
     assert.ifError(result.error);
@@ -75,7 +75,7 @@ test('setup uses the config directory, requires a terminal and preserves existin
   const original = run(['--seed', 'first']).stdout;
   run(['--seed', 'first', '--out', destination]);
   const rejected = (args) => run(args, { status: 1 }).stderr;
-  assert.match(rejected(['setup']), /already exists.*setup --force/);
+  assert.match(rejected(['setup']), /already exists.*promptly edit/);
   assert.match(rejected(['setup', '--force']), /interactive terminal/);
   assert.equal(readFileSync(destination, 'utf8'), original);
   writeFileSync(join(dir, 'other.zsh'), '# unrelated file');

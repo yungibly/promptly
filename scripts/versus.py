@@ -209,7 +209,8 @@ def startup(home, shell, export):
 def run(args, home):
     shell = args.shell
     starship = shutil.which(args.starship)
-    if not starship or not shutil.which(shell):
+    shell_path = shutil.which(shell)
+    if not starship or not shell_path:
         raise SystemExit(f'Need {args.starship} and {shell} on PATH.')
     programs = {'promptly': cli(args.promptly), 'starship': [starship]}
     if args.baseline:
@@ -250,6 +251,9 @@ def run(args, home):
                   rounds=args.rounds, samples=args.samples, design=DESIGN, cases=[])
     print('fresh shell through first prompt and warm command round trip, µs median / p95')
     print(f'{"widgets":18} {"cwd":5} {"tool":10} {"first":>20} {"warm":>20}', flush=True)
+    # Python is the immediate parent. Pin the requested login shell for exports,
+    # keeping zsh compatible with v0.10.0, which has no --shell option.
+    export_env = dict(os.environ, SHELL=shell_path)
     exports = {}
     for preset, location in CASES:
         config = starship_config(shell, preset)
@@ -264,7 +268,8 @@ def run(args, home):
         for key, cmd in programs.items():
             if key != 'starship' and (key, preset) not in exports:
                 flags = ['--shell', 'bash'] if shell == 'bash' else []
-                exports[key, preset] = subprocess.check_output([*cmd, 'export', *DESIGN, '--widgets', preset, *flags])
+                exports[key, preset] = subprocess.check_output(
+                    [*cmd, 'export', *DESIGN, '--widgets', preset, *flags], env=export_env)
         for index in range(args.rounds):
             for key in orders[index % len(orders)]:
                 startup(home, shell, None if key == 'starship' else exports[key, preset])

@@ -22,12 +22,11 @@ promptly
 3. Press **e** to save, then run the `source` line printed in your terminal.
    Press **q** to leave without exporting.
 
-The first save uses `./prompt.zsh`. Later picks use `prompt-2.zsh` and so on.
-Run `promptly_off` to return to your old prompt.
-
-**Using Bash 5.1 or newer?** Run `promptly --shell bash`. The picker saves
-`prompt.bash` and shows widgets just before the input cue. The default shell
-is zsh 5.8+. [See Bash setup, macOS instructions and limitations](docs/bash.md).
+Promptly detects **zsh 5.8+ or Bash 5.1+**. The first save uses `./prompt.zsh`
+or `./prompt.bash`. Later picks get numbered filenames. To change the one
+you kept, run `promptly edit ./prompt.zsh` or `promptly edit ./prompt.bash`.
+Run `promptly_off` to return to your old prompt in the current session.
+[See Bash setup and macOS requirements](docs/bash.md).
 
 Already installed? Run `brew update && brew upgrade yungibly/tap/promptly`.
 You can also use a [standalone binary](https://github.com/yungibly/promptly/releases)
@@ -45,7 +44,7 @@ false | true
 promptly_off
 ```
 
-From a checkout, try `source ./examples/workbench.zsh` or choose
+In zsh, try `source ./examples/workbench.zsh` from a checkout or choose
 [a flowering border](examples/garden.zsh), [a metro line](examples/transit.zsh),
 [a ticket](examples/ticket.zsh), [prisms](examples/prism.zsh), [fish](examples/tide.zsh),
 [a moon and clock](examples/midnight.zsh), [a skyline](examples/city.zsh),
@@ -58,17 +57,40 @@ From a checkout, try `source ./examples/workbench.zsh` or choose
 promptly setup --widgets workbench --clock
 ```
 
-**e** saves the selected design to `~/.config/promptly/prompt.zsh`, or under
-`$XDG_CONFIG_HOME` if set. Add the printed `source` line to `~/.zshrc` if you
-want it on every launch. Promptly leaves your startup files alone.
+**e** saves your design under `~/.config/promptly/` or an absolute
+`$XDG_CONFIG_HOME/promptly/`. Each shell has its own file, `prompt.zsh` or
+`prompt.bash`. To keep it across sessions, add the printed `source` line to
+`~/.zshrc` or [your Bash startup file](docs/bash.md). Promptly leaves startup
+files alone.
 
-- `promptly setup --force` reopens that file. Save with **e** or cancel with **q**.
-- `promptly --from ./prompt.zsh` reopens any saved Promptly file for editing.
-  Import reads the embedded JSON recipe without executing the shell file.
+### Edit or restore
+
+| What you want to change | Open the picker | Recover the previous save |
+| --- | --- | --- |
+| Your `promptly setup` prompt | `promptly edit` | `promptly restore` |
+| A specific file | `promptly edit ./custom.zsh` | `promptly restore ./custom.zsh` |
+| Bash from a zsh session | `promptly edit --shell bash` | `promptly restore --shell bash` |
+
+Try **t** to add a clock, **i** for widgets or **a** for a new look.
+Press **e** to save in place or **q** to cancel. After saving or restoring,
+**run the printed `source` line** to see the change in your current shell.
+
+Each changed save keeps one private backup next to the file, for example
+`prompt.zsh.promptly-backup`. Run `promptly restore` again to swap back.
+Canceling and saving identical content leave the backup alone. This also
+works with `setup --force` and forced shell exports. Use the original prompt
+path with `restore`, even if that file is missing.
+
+The picker reads the embedded recipe without running the file. Saving
+regenerates the script from that recipe. Keep any hand-written shell code
+separate. For a symlink, edit its target directly.
+
+- `promptly explore --from ./prompt.zsh` starts a new copy. Use this with
+  JSON recipes too.
 - `promptly explore --favorites favorites.json --out winner.zsh` keeps a
   collection across sessions. Without `--favorites`, favorites last until you quit.
-- `promptly doctor` checks native expansion, undo, locale and terminal support.
-  Add `--shell bash` to check Bash.
+- `promptly doctor` shows the selected shell and checks native expansion,
+  undo, locale and terminal support.
 - `promptly export --from prompt.zsh --out prompt.bash` converts a saved
   one-row design. The filename selects the shell. Only recipe data is read.
 
@@ -246,8 +268,15 @@ Powerline caps. Previews honor `NO_COLOR` and `--no-color`.
 
 Piping or redirecting the default command writes only shell code. Use
 `promptly export` to get the same output in a terminal. An explicit
-`promptly explore > winner.zsh` lets you pick interactively and sends the
-chosen source to stdout. `--out` refuses to overwrite files without `--force`.
+`promptly explore --shell zsh > winner.zsh` lets you pick interactively and
+sends the chosen source to stdout. `--out` refuses to overwrite files without
+`--force`. Shell redirection with `>` bypasses Promptly’s backups.
+
+Use `--shell zsh` or `--shell bash` to pin the target in scripts. Otherwise
+a `.zsh` or `.bash` filename selects the shell, with `--out` taking precedence
+over `--from`. With neither extension, Promptly checks its parent process,
+then `$SHELL`, then falls back to zsh. A wrapper can hide the calling shell.
+The output extension and `--shell` must agree.
 
 ```sh
 promptly --seed spore --clock --out prompt.zsh
@@ -277,6 +306,7 @@ npm run build
 npm run test:binary
 TUI_TEST_BIN=.tools/tui-test npm run test:terminal
 TUI_TEST_BIN=.tools/tui-test npm run test:bash-terminal
+TUI_TEST_BIN=.tools/tui-test npm run test:edit-terminal
 ```
 
 Builds use [Bun 1.4.2](https://bun.sh/docs/bundler/executables). Binary tests

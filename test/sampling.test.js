@@ -10,7 +10,9 @@ import { engines as table } from '../src/engines.js';
 const engines = Object.keys(table);
 const legacy = ['surface', 'prompt', 'assembly', 'network'];
 const cli = fileURLToPath(new URL('../bin/promptly.js', import.meta.url));
-const run = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: 20000 });
+const run = (...args) => spawnSync(process.execPath, [cli, ...args], {
+  encoding: 'utf8', timeout: 20000, env: { ...process.env, SHELL: '/bin/zsh' },
+});
 const unrelated = (design) => Object.fromEntries(['engine', 'height', 'weight', 'palette', 'colorSeed', 'colors', 'material', 'alphabet', 'symmetry', 'density', 'spread', 'fragments', 'connectivity'].map((key) => [key, design[key]]));
 
 test('fresh default sampling reaches the full complexity range in every procedural engine', () => {

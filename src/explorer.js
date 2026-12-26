@@ -6,6 +6,7 @@ import { basename, dirname, resolve, sep } from 'node:path';
 import { editWidgets, widgetFrame } from './widget-editor.js';
 import { randomUUID } from 'node:crypto';
 import { compileFor } from './shell.js';
+import { savePrompt } from './prompt-files.js';
 import { preview, previewBatch } from './preview.js';
 import { fromRecipe } from './design.js';
 import { appearance, createExplorerState, explorerAction, explorerChoices, explorerFragments, explorerPreset } from './exploration.js';
@@ -130,7 +131,7 @@ function studio(design, width, color) {
   return { key, line, bindings, title, divider, picture, page, accent, quiet };
 }
 
-function helpFrame(view, rows, ui, version) {
+function helpFrame(view, rows, ui, version, editing) {
   const { line, title, divider, key, page, quiet } = ui;
   const guide = [
     ['Space or r', 'Reroll with the current pins'],
@@ -139,7 +140,7 @@ function helpFrame(view, rows, ui, version) {
     ...(version >= 10 ? [['i', 'Edit widgets and their order']] : []),
     ['m / M', 'Next / previous engine or auto'],
     ['u / U', 'Undo / redo a design change'],
-    ['e', 'Export current and exit'],
+    ['e', editing ? 'Save in place with a backup' : 'Export current and exit'],
     ['q', 'Quit the picker without saving'],
     ['b', 'Switch dark and light backgrounds'],
     ['n', 'Show or hide your username'],
@@ -230,11 +231,12 @@ function destination(out, width) {
 }
 
 /** Compose UI around the native shell preview, without drawing the art. */
-export function explorerFrame(state, view = {}, { columns = 100, rows = 24, color = true, render = preview, favoritesFile, out, shell = 'zsh' } = {}) {
+export function explorerFrame(state, view = {}, { columns = 100, rows = 24, color = true, render = preview, favoritesFile, out, shell = 'zsh', editing = false } = {}) {
   columns = Math.max(1, Math.min(1000, Math.trunc(columns || 100)));
   rows = Math.max(1, Math.trunc(rows || 24));
   if (columns < 50 || rows < 14) {
-    const lines = ['Enlarge the terminal to 50 x 14.', 'Your prompt and pins are safe.', '', 'q quit | e export current'];
+    const lines = ['Enlarge the terminal to 50 x 14.', 'Your prompt and pins are safe.', '',
+      editing ? 'q cancel | e save in place' : 'q quit | e export current'];
     return { text: lines.slice(0, Math.max(1, rows - 1)).map((s) => fit(s, Math.max(1, columns - 1))).join('\r\n'), previewRows: 0, visibleRows: 0 };
   }
   const favoriteIndex = Math.max(0, Math.min(state.favorites.length - 1, view.favoriteIndex ?? 0));
@@ -243,7 +245,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   const displayed = comparison ? fromRecipe(reference) : state.current;
   const width = columns - 4;
   const ui = studio(displayed, width, color);
-  if (view.help) return helpFrame(view, rows, ui, state.current.version);
+  if (view.help) return helpFrame(view, rows, ui, state.current.version, editing);
   if (view.widgetDraft) return widgetFrame(view.widgetDraft, rows, width, ui, shell);
   if (view.appearance) return appearanceFrame(view.appearance, ui, width, rows, color, render);
   if (view.choices) return choicesFrame(view, ui, width, rows, color, render);
@@ -254,7 +256,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   const focused = !!view.focus && !!fragment && !comparison;
   const auto = (state.options.engine ?? 'auto') === 'auto';
   const heading = comparison ? `REFERENCE ${favoriteIndex + 1}/${state.favorites.length} | ${displayed.engine}`
-    : `CURRENT | ${displayed.engine}${auto ? ' / auto' : ''}`;
+    : `${editing ? 'EDITING' : 'CURRENT'} | ${displayed.engine}${auto ? ' / auto' : ''} | ${shell === 'bash' ? 'Bash' : 'zsh'}`;
   const detail = `seed ${displayed.seed} | detail ${displayed.complexity}/10 | ${displayed.scene.rows} row${displayed.scene.rows === 1 ? '' : 's'}`;
   const header = [title(heading), line(detail, quiet), divider];
 
@@ -278,7 +280,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
     }
   }
   if (rows >= 19) footer.push('');
-  const primary = [['Space', 'reroll'], ['e', out ? 'save' : 'export'], ['?', 'keys'], ['q', 'quit']];
+  const primary = [['Space', 'reroll'], ['e', out ? 'save' : 'export'], ['?', 'keys'], ['q', editing ? 'cancel' : 'quit']];
   const gallery = state.current.version >= 9 && state.current.height === 1;
   if (columns >= 79) primary.splice(1, 0, gallery ? ['g', 'gallery'] : ['m', 'engine'], ['u', 'undo'], ['f', 'favorite']);
   else if (columns >= 62) primary.splice(1, 0, state.current.version >= 11 && gallery ? ['a', 'styles'] : ['m', 'engine'], ['u', 'undo']);
@@ -296,7 +298,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   const scroll = Math.max(0, Math.min(view.scroll ?? 0, art.length - visibleRows));
   const stage = art.slice(scroll, scroll + visibleRows).map(picture);
   if (compare) {
-    stage.unshift(line(shell === 'bash' ? 'Working directory   /   Bash' : 'Working directory', quiet));
+    stage.unshift(line('Working directory', quiet));
     stage.push('', line(`${home ? 'Home' : 'Current path'}   /   after exit 1`, quiet),
       picture(frames.at(-1).split('\n')[0]));
     if (visibleRows >= 8) {
@@ -306,6 +308,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   const spare = Math.max(0, visibleRows - stage.length);
   const above = Math.floor(spare / 2);
   const browsing = state.favorites.length ? `${state.favorites.length} saved   [ ] browse   Tab compare`
+    : editing ? 'Undo a save with promptly restore [FILE]'
     : favoritesFile ? 'f saves a favorite to your file' : 'f keeps a favorite for this session';
   const status = art.length > visibleRows ? `PgUp/Dn   Rows ${scroll + 1}-${scroll + visibleRows} of ${art.length}`
     : art.length < displayed.scene.rows && columns < 84 ? 'Widen to 84 columns for the full design.' : browsing;
@@ -329,7 +332,7 @@ function changeMessage(state, type) {
 }
 
 /** Run the optional UI. Only the returned export belongs on stdout. */
-export async function runExplorer({ design, shell = 'zsh', options = {}, favoritesFile, out, force = false, color = true,
+export async function runExplorer({ design, shell = 'zsh', options = {}, favoritesFile, out, expected, force = false, color = true,
   input = process.stdin, screen = process.stderr, signals = process, render = preview } = {}) {
   if (!input.isTTY || !screen.isTTY || typeof input.setRawMode !== 'function') {
     throw new Error('Explore needs an interactive terminal on stdin and stderr. Use promptly export for scripts.');
@@ -401,7 +404,7 @@ export async function runExplorer({ design, shell = 'zsh', options = {}, favorit
           view.message = 'This favorite needs zsh. Press ] to browse the next one.';
         }
       }
-      frame = explorerFrame(state, view, { columns: screen.columns, rows: screen.rows, color, render: renderCached, favoritesFile, out, shell });
+      frame = explorerFrame(state, view, { columns: screen.columns, rows: screen.rows, color, render: renderCached, favoritesFile, out, shell, editing: !!expected });
       // Clear each old row as well as the tail: a shorter seed, fragment or art
       // line must not leave pixels from the previous frame behind.
       screen.write(`\x1b[H\x1b[2J${frame.text}`);
@@ -556,12 +559,7 @@ export async function runExplorer({ design, shell = 'zsh', options = {}, favorit
           view.scroll = Math.max(0, Math.min(Math.max(0, (frame?.previewRows ?? 1) - (frame?.visibleRows ?? 1)), view.scroll + (key.name === 'pagedown' ? amount : -amount)));
         } else if (letter === 'e') {
           const source = compileFor(state.current, shell);
-          if (out) {
-            const destination = resolve(out);
-            mkdirSync(dirname(destination), { recursive: true });
-            writeFileSync(destination, source, { flag: force ? 'w' : 'wx' });
-            return finish({ type: 'export', path: destination });
-          }
+          if (out) return finish({ type: 'export', ...savePrompt(out, source, { force, expected }) });
           return finish({ type: 'export', source });
         } else view.message = 'Press ? to see all keys.';
       } catch (error) {
