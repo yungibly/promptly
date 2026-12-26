@@ -308,7 +308,7 @@ export function explorerFrame(state, view = {}, { columns = 100, rows = 24, colo
   const spare = Math.max(0, visibleRows - stage.length);
   const above = Math.floor(spare / 2);
   const browsing = state.favorites.length ? `${state.favorites.length} saved   [ ] browse   Tab compare`
-    : editing ? 'Recover the backup with promptly restore [FILE]'
+    : editing ? 'Undo a save with promptly restore [FILE]'
     : favoritesFile ? 'f saves a favorite to your file' : 'f keeps a favorite for this session';
   const status = art.length > visibleRows ? `PgUp/Dn   Rows ${scroll + 1}-${scroll + visibleRows} of ${art.length}`
     : art.length < displayed.scene.rows && columns < 84 ? 'Widen to 84 columns for the full design.' : browsing;

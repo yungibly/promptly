@@ -41,11 +41,13 @@ test('in-place editing shows the target shell, leaves an undo point and catches 
   const original = compile(design);
   writeFileSync(out, original);
   const first = terminal(), second = terminal();
+  first.screen.columns = 50;
+  first.screen.rows = 14;
   const options = { design, out, expected: snapshot(out), color: false };
   const editing = runExplorer({ ...first, ...options });
   const stale = runExplorer({ ...second, ...options });
   assert.match(first.screen.output, /EDITING .*zsh/);
-  assert.match(first.screen.output, /promptly restore/);
+  assert.match(first.screen.output, /promptly restore \[FILE\]/);
   first.input.write('te');
   const saved = await editing;
   assert.equal(saved.backup, out + '.promptly-backup');
