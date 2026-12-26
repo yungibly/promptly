@@ -2,7 +2,7 @@
 // executable on PATH and with local config files that must never be autoloaded.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { engineNames } from '../src/engines.js';
@@ -14,7 +14,7 @@ import packageInfo from '../package.json' with { type: 'json' };
 
 const directory = mkdtempSync(join(tmpdir(), 'promptly-binary-'));
 const binary = join(directory, 'promptly');
-const environment = { ...process.env };
+const environment = { ...process.env, SHELL: '/bin/zsh' };
 delete environment.NO_COLOR;
 delete environment.BUN_OPTIONS;
 delete environment.BUN_BE_BUN;
@@ -69,10 +69,35 @@ try {
   assert.match(portable.stdout, /^[\x00-\x7f]*$/);
   checks += 4;
 
+  const isolated = { ...environment, PATH: '/no-external-runtime' };
+  for (const [shell, render] of [['zsh', compile], ['bash', compileBash]]) {
+    // Keep the shell alive as the direct parent, with a conflicting login shell.
+    const options = shell === 'bash' ? ['--noprofile', '--norc'] : ['-f'];
+    const detected = spawnSync(shell, [...options, '-c', 'PATH=/no-external-runtime ./promptly --seed parent; exit $?'], {
+      cwd: directory, encoding: 'utf8', timeout: 15000,
+      env: { HOME: directory, PATH: process.env.PATH, SHELL: shell === 'bash' ? '/bin/zsh' : '/bin/bash' },
+    });
+    assert.ifError(detected.error);
+    assert.equal(detected.status, 0, detected.stderr);
+    assert.equal(detected.stderr, '');
+    assert.equal(detected.stdout, render(createDesign({ seed: 'parent' })));
+
+    const file = `saved prompt.${shell}`;
+    const path = join(directory, file);
+    writeFileSync(path, detected.stdout);
+    const updated = render(createDesign({ seed: 'replacement' }));
+    assert.equal(run(['export', '--seed', 'replacement', '--force', '--out', file], isolated).stdout, '');
+    assert.equal(readFileSync(path, 'utf8'), updated);
+    for (const expected of [detected.stdout, updated]) {
+      assert.equal(run(['restore', file], isolated).stdout, '');
+      assert.equal(readFileSync(path, 'utf8'), expected);
+    }
+    checks += 9;
+  }
+
   // Saved component seeds need to survive bundling and filesystem relocation,
   // including values different from the root seed. No source modules or JS
   // runtime are available to the copied executable in this working directory.
-  const isolated = { ...environment, PATH: '/no-external-runtime' };
   const dev = run(['--seed', 'studio', '--widgets', 'dev', '--short'], isolated);
   assert.equal(dev.stdout, compile(createDesign({ seed: 'studio', user: false, pathDepth: 1, widgets: 'dev' })));
   writeFileSync(join(directory, 'studio.zsh'), dev.stdout);
@@ -142,5 +167,5 @@ try {
   assert.equal(explore.stdout, '');
   assert.equal(explore.stderr, 'promptly: Explore needs an interactive terminal on stdin and stderr. Use promptly export for scripts.\n');
   checks += 3;
-  console.log(`PASS ${checks} standalone checks: isolated binary, all engines, empty PATH, source/preview, config isolation, v7 recipe replay, pinned fragments, and bundled explorer`);
+  console.log(`PASS ${checks} standalone checks: isolated binary, shell detection, restore/redo, all engines, empty PATH, source/preview, config isolation, v7 recipe replay, pinned fragments, and bundled explorer`);
 } finally { rmSync(directory, { recursive: true, force: true }); }

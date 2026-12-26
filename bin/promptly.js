@@ -5,7 +5,9 @@ import { parseArgs } from 'node:util';
 import { createDesign, mutateDesign, recipe, LATEST } from '../src/design.js';
 import { compileFor } from '../src/shell.js';
 import { preview, previewBatch } from '../src/preview.js';
-import { activation, availablePrompt, readDesign, setupFile } from '../src/cli-files.js';
+import { activation, availablePrompt, exportShell, openPrompt, printable, readDesign, saveNotice, setupFile, targetArgs } from '../src/cli-files.js';
+import { resolveShell, shellSuffix } from '../src/detect-shell.js';
+import { restorePrompt, savePrompt, snapshot } from '../src/prompt-files.js';
 import { help, engineGuide } from '../src/cli-help.js';
 import { doctor } from '../src/doctor.js';
 import { bench, benchText, fit, fitText } from '../src/diagnostics.js';
@@ -18,11 +20,11 @@ import { materials, alphabets } from '../src/ornaments.js';
 import { gallery } from '../src/gallery.js';
 import packageInfo from '../package.json' with { type: 'json' };
 
-function save(file, content, force) {
+function saveJson(file, content, force) {
   const destination = resolve(file);
   mkdirSync(dirname(destination), { recursive: true });
   writeFileSync(destination, content, { flag: force ? 'w' : 'wx' });
-  process.stderr.write(`Saved ${destination}\n`);
+  process.stderr.write(`Saved ${printable(destination)}\n`);
 }
 
 function integer(value, fallback, min, max, name) {
@@ -59,13 +61,33 @@ async function main() {
   const interactive = process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY;
   const implicit = interactive && !values.out && !values.force ? 'explore' : 'export';
   const setup = positionals[0] === 'setup';
-  const command = setup ? 'explore' : positionals[0] ?? (values.preview ? 'preview' : implicit);
-  if (positionals.length > 1) throw new Error('Unexpected positional arguments. See --help.');
-  const suffix = (file) => file?.match(/\.(bash|zsh)$/i)?.[1].toLowerCase();
-  const shell = values.shell ?? suffix(values.out) ?? suffix(values.from) ?? 'zsh';
-  if (!['zsh', 'bash'].includes(shell)) throw new Error('Choose --shell zsh or --shell bash.');
-  if (command === 'explore' || command === 'export') {
-    if (suffix(values.out) && suffix(values.out) !== shell) throw new Error('The output extension and --shell must match.');
+  const edit = positionals[0] === 'edit', restore = positionals[0] === 'restore';
+  const command = setup || edit ? 'explore' : positionals[0] ?? (values.preview ? 'preview' : implicit);
+  if (positionals.length > (edit || restore ? 2 : 1)) throw new Error('Unexpected positional arguments. See --help.');
+  if (edit && (values.out !== undefined || values.from !== undefined || values.force)) {
+    throw new Error('Use promptly edit [FILE] to save in place. To make a copy, use promptly explore --from FILE --out COPY.');
+  }
+  if (restore && Object.keys(values).some((key) => key !== 'shell')) {
+    throw new Error('Use promptly restore [FILE] with an optional --shell zsh or --shell bash.');
+  }
+  const file = positionals[1] ?? values.out;
+  if (file === '' || values.from === '') throw new Error('Expected a non-empty file path.');
+  // A custom export can be extensionless. Its own header still identifies
+  // the shell, even when editing from a different terminal.
+  const suffix = shellSuffix(file);
+  const opened = edit && file && !suffix ? openPrompt(file) : undefined;
+  const shell = resolveShell({ shell: values.shell ?? opened?.shell, out: file, from: values.from });
+  const writing = command === 'explore' || command === 'export';
+  if ((writing || restore) && suffix && suffix !== shell) throw new Error('The output extension and --shell must match.');
+  const installed = (setup || edit || restore) && !file;
+  const destination = installed ? setupFile(shell) : file;
+  const notice = { installed, interactive, shell: values.from || values.shell ? shell : undefined };
+  if (restore) {
+    const result = restorePrompt(destination);
+    process.stderr.write(saveNotice(result, { ...notice, restored: true }));
+    const target = exportShell(snapshot(destination).text);
+    if (target) process.stderr.write(activation(destination, target) + '\n');
+    return;
   }
   if (command === 'doctor') {
     const report = doctor(shell);
@@ -89,12 +111,16 @@ async function main() {
   if (values.favorites && command !== 'explore') throw new Error('--favorites is available for explore.');
   if (values.program && command !== 'inspect') throw new Error('--program is available for inspect.');
   if (values.scope && command !== 'mutate') throw new Error('--scope is available for mutate.');
-  const setupPath = setup ? values.out || setupFile(shell) : undefined;
-  if (setupPath && existsSync(setupPath) && !values.force) {
-    throw new Error(`${setupPath} already exists. Use setup --force to edit it, or --out to choose a different file.`);
+  if (setup && existsSync(destination) && !values.force) {
+    const target = targetArgs(resolve(destination), notice);
+    throw new Error(`${destination} already exists. Use promptly edit${target} to reopen it.`);
   }
-  const existing = setupPath && values.force && existsSync(setupPath);
-  const base = values.from ? readDesign(values.from) : existing ? readDesign(setupPath) : {};
+  const editing = edit ? opened ?? openPrompt(destination, notice) : undefined;
+  if (editing && editing.shell !== shell) throw new Error('The saved prompt and target shell differ. Use promptly export --from FILE --out COPY to convert it.');
+  const replacing = writing && values.force && destination && existsSync(destination);
+  const expected = editing?.original ?? (replacing ? snapshot(destination) : undefined);
+  const input = values.from ?? ((edit || setup) && expected ? destination : undefined);
+  const base = input ? readDesign(input, expected) : {};
   const options = { ...base };
   // A saved recipe is exact by default. An edit that explicitly requires a
   // newer format opts into the current renderer, preserving the saved controls.
@@ -150,7 +176,7 @@ async function main() {
   const width = integer(values.width, Math.min(1000, Math.max(10, process.stdout.columns || 100)), 10, 1000, 'Width');
   const color = !values['no-color'] && process.env.NO_COLOR === undefined;
   const renderOptions = { shell, width, color: color && !values.json, cwd: values.cwd, status: integer(values.status, 0, 0, 255, 'Status') };
-  if (shell === 'bash' && (design.version < 9 || design.height !== 1)) throw new Error('Bash requires a one-row design from recipe version 9 or later. Use --height 1.');
+  if (shell === 'bash' && !['inspect', 'mutate'].includes(command) && (design.version < 9 || design.height !== 1)) throw new Error('Bash requires a one-row design from recipe version 9 or later. Use --height 1 or --shell zsh.');
 
   if (command === 'fit' || command === 'bench') {
     const report = command === 'fit'
@@ -161,11 +187,11 @@ async function main() {
     const { runExplorer } = await import('../src/explorer.js');
     // Interactive use saves to a visible path. A pipe or redirection always
     // gets just the source, even when the picker itself runs on stderr.
-    const out = setupPath || values.out || (process.stdout.isTTY ? availablePrompt(shell) : undefined);
-    const result = await runExplorer({ design, shell, options: explorerOptions, favoritesFile: values.favorites, out, force: values.force, color });
+    const out = destination || (process.stdout.isTTY ? availablePrompt(shell) : undefined);
+    const result = await runExplorer({ design, shell, options: explorerOptions, favoritesFile: values.favorites, out, expected, color });
     if (result.source) process.stdout.write(result.source);
     if (result.path) {
-      process.stderr.write(`Saved ${result.path}\n${activation(result.path, shell)}\n`);
+      process.stderr.write(saveNotice(result, notice) + activation(result.path, shell) + '\n');
       if (setup) {
         const target = shell === 'bash' ? '~/.bashrc or your Bash login profile' : '~/.zshrc';
         process.stderr.write(`To keep it, add the source line to ${target}. Your startup files are unchanged.\n`);
@@ -175,13 +201,17 @@ async function main() {
   } else if (command === 'export') {
     const source = compileFor(design, shell);
     if (values.out) {
-      save(values.out, source, values.force);
+      try { process.stderr.write(saveNotice(savePrompt(values.out, source, { expected }), notice)); }
+      catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        throw new Error(`${values.out} already exists. Choose another --out path or use --force to replace it.`);
+      }
       if (interactive) process.stderr.write(activation(values.out, shell) + '\n');
     } else process.stdout.write(source);
   } else if (command === 'inspect' || command === 'mutate') {
     const result = command === 'mutate' ? mutateDesign(design, values.variation ?? randomSeed(), values.scope ?? 'all') : design;
     const json = JSON.stringify(values.program ? { recipe: recipe(result), ...result.program, quality: quality(result) } : recipe(result), null, 2) + '\n';
-    if (values.out) save(values.out, json, values.force);
+    if (values.out) saveJson(values.out, json, values.force);
     else process.stdout.write(json);
   } else if (command === 'preview') {
     process.stderr.write(`${design.engine ?? design.style} / ${design.palette} / seed ${JSON.stringify(design.seed)}\n`);
@@ -214,6 +244,6 @@ process.stdout.on('error', (error) => {
 
 try { await main(); }
 catch (error) {
-  process.stderr.write(`promptly: ${error.message}\n`);
+  process.stderr.write(`promptly: ${printable(error.message)}\n`);
   process.exitCode = 1;
 }

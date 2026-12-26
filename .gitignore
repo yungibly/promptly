@@ -3,6 +3,8 @@ node_modules/
 .tools/
 .tui-test/
 artifacts/
+*.promptly-backup
+*.promptly-lock/
 *.cast
 .env
 .env.*

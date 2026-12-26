@@ -100,7 +100,7 @@ class Promptly < Formula
   test do
     assert_equal "promptly #{version}", shell_output("#{bin}/promptly --version").strip
     # Keep this test portable to Homebrew environments without a UTF-8 locale.
-    source = shell_output("#{bin}/promptly --seed homebrew --engine prompt --label brew --glyphs ascii")
+    source = shell_output("#{bin}/promptly --shell zsh --seed homebrew --engine prompt --label brew --glyphs ascii")
     assert_match "# Promptly", source
     (testpath/"prompt.zsh").write(source)
     system "zsh", "-fn", testpath/"prompt.zsh"

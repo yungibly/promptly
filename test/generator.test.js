@@ -183,7 +183,7 @@ test('CLI saves, scopes a mutation, inspects its program, and reloads a resolved
     assert.equal(variant.recipe.version, original.recipe.version);
     assert.deepEqual(variant.derivation, original.derivation);
     assert.notEqual(variant.recipe.ornamentSeed, original.recipe.ornamentSeed);
-    const source = invoke('export', '--from', variantPath);
+    const source = invoke('export', '--shell', 'zsh', '--from', variantPath);
     assert.equal(zsh(`${source}\nprint compiled\n`), 'compiled\n');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

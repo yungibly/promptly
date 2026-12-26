@@ -28,13 +28,13 @@ export const help = `
   Start here
     promptly                         Open the interactive picker in a terminal
     promptly setup                   Pick and save under your config directory
-    promptly setup --shell bash      Pick a prompt for Bash 5.1 or later
-    promptly setup --force           Reopen that file and save changes with e
+    promptly edit [FILE]             Edit your setup prompt or a saved file in place
+    promptly restore [FILE]          Recover the previous save. Run again to swap back
     promptly gallery --clock         Compare five designs with a clock
     promptly preview --seed spore    See one design in the current directory
     promptly fit --git --clock       Check typing space at 40, 60, 80 and 120 columns
     promptly bench --widgets dev     Time redraws with your project context
-    promptly doctor                  Check zsh, Unicode and terminal support
+    promptly doctor                  Check the detected shell, Unicode and terminal
 
   In the picker
     Space   Roll again       g   Choose from six       a   Browse styles and colors
@@ -42,18 +42,17 @@ export const help = `
     u / U   Undo / redo      e   Save                  q   Quit
 
   Use it
-    source <(promptly --short)       Try a compact prompt in this zsh session
-    source <(promptly --shell bash)  Try it in this Bash session
-    promptly_off                     Restore your previous prompt
+    source <(promptly --short)       Try a compact prompt in this session
+    promptly_off                     Disable it for this session
     promptly --out prompt.zsh        Save a fresh design for later
     source ./prompt.zsh              Activate a saved prompt
-    promptly explore --from prompt.zsh
-                                     Reopen a prompt without executing the file
+    promptly edit ./prompt.zsh       Press e to save with a backup or q to cancel
+    promptly explore --from FILE     Start a fresh copy from an export or recipe
     promptly export                  Print shell code, including in a terminal
     promptly | pbcopy                Copy source on macOS
 
   Customize
-    --shell zsh|bash                 Default zsh. A .bash file selects Bash
+    --shell zsh|bash                 Override automatic shell detection
     --short                          Just the current folder, without the username
     --no-user                        Hide the username and keep the path
     --path-depth N                   Last N path components, 0 for the full path
@@ -105,7 +104,7 @@ export const help = `
     --from FILE                      Start with a .json recipe, .zsh or .bash export
     --favorites FILE                 Keep explorer favorites across sessions
     --out FILE                       Save to a specific file
-    --force                          Allow replacing that file
+    --force                          Replace a file. Prompt exports keep one backup
 
   Recipes
     promptly inspect                 Write a reloadable JSON recipe
@@ -116,8 +115,10 @@ export const help = `
     --help / --version               Show help or the CLI version
 
   Piping or redirecting promptly always produces shell code by default.
+  A .zsh or .bash filename selects the shell. Otherwise Promptly checks the
+  calling shell, then $SHELL, and falls back to zsh. Use --shell in scripts.
   Use zsh 5.8+ or Bash 5.1+. Bash keeps widgets inline on a single row.
-  Startup files are left alone.
+  Run the printed source line after saving or restoring. Startup files stay as they are.
 `;
 
 export function engineGuide() {

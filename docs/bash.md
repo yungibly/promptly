@@ -15,15 +15,16 @@ Check the running shell with `echo "$BASH_VERSION"`.
 Try a prompt in the current Bash session and undo it whenever you like.
 
 ```bash
-promptly doctor --shell bash
-source <(promptly export --shell bash --widgets dev)
+promptly doctor
+source <(promptly export --widgets dev)
 promptly_off
 ```
 
 ## Pick and save
 
-Run `promptly --shell bash` to open the picker in the current directory.
-Use `promptly setup --shell bash` to save under your config directory,
+Promptly detects Bash even if your login shell is zsh. Run `promptly` to
+open the picker in the current directory. To target Bash from a wrapper or
+another shell, add `--shell bash`. Use `promptly setup` to save under your config directory,
 usually `~/.config/promptly/prompt.bash`. Press **Space** to reroll, **i** to
 edit widgets, **e** to save or **q** to cancel. Run the printed `source` line
 to activate it. Add that line to `~/.bashrc` to keep it across sessions.
@@ -33,6 +34,12 @@ put the line in that profile instead. Promptly leaves startup files alone.
 ![Bash picker showing Documents at full width, a failure at home and Documents in the 40-column split pane.](bash.png)
 
 ## Reuse a design
+
+Run `promptly edit` to change your setup prompt. For a file saved in the
+current directory, use `promptly edit ./prompt.bash`. Press **e** to save
+with one automatic backup. Use `promptly restore` or
+`promptly restore ./prompt.bash` to swap the two versions. Run the printed
+`source` line to load each change in this session.
 
 The `.bash` output extension selects Bash. Promptly reads the embedded JSON
 recipe without executing the input file. Bash supports one-row recipes from

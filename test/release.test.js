@@ -21,6 +21,7 @@ test('release refuses mismatched tags and missing or damaged distribution artifa
     }
     const hashes = verifyArtifacts(directory);
     const ruby = formula(hashes);
+    assert.match(ruby, /promptly --shell zsh --seed homebrew/);
     for (const target of targets) {
       assert.ok(ruby.includes(archiveName(target)));
       assert.ok(ruby.includes(hashes[target]));

@@ -126,7 +126,7 @@ test('generated and named palettes keep text and input cues readable on both bac
 });
 
 test('preview, gallery, inspect and export agree on live widget options', () => {
-  const run = (...args) => spawnSync(process.execPath, ['bin/promptly.js', ...args], {
+  const run = (...args) => spawnSync(process.execPath, ['bin/promptly.js', '--shell', 'zsh', ...args], {
     encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' },
   });
   const args = ['--seed', 'quartz', '--clock', '--background', 'light'];
@@ -168,7 +168,7 @@ test('directory-only prompts keep the requested path depth and drop the username
     assert.ok(preview(two, { cwd }).includes('Code/garden'));
     assert.deepEqual(recipe(explorerAction(createExplorerState({ design: two }), { type: 'reroll', seed: 'next' }).current).pathDepth, 2);
   }
-  const result = spawnSync(process.execPath, ['bin/promptly.js', '--no-user', '--path-depth', '1', '--seed', 'leaf'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, ['bin/promptly.js', '--shell', 'zsh', '--no-user', '--path-depth', '1', '--seed', 'leaf'], { encoding: 'utf8' });
   assert.equal(result.stdout, compile(createDesign({ user: false, pathDepth: 1, seed: 'leaf' })));
   for (const pathDepth of [-1, 1.5, 65, '%F{red}']) assert.throws(() => createDesign({ pathDepth }), /depth/);
 });

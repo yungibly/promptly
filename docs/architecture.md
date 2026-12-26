@@ -85,18 +85,36 @@ terminals can show a longer path.
 
 An implicit invocation opens the picker when all three streams are terminals
 and no output path or force flag is set. Pipes, redirection and `export` still
-produce clean zsh source. An explicit `explore` uses stdin and stderr and can
+produce clean shell source. An explicit `explore` uses stdin and stderr and can
 send the selected prompt to a pipe. The picker chooses an available filename,
 then creates it exclusively on save. `setup` uses the XDG config directory.
-A forced setup can reopen a previous export. `cli-files.js` loads the recipe
-from its comment or a JSON file, validates it and regenerates the prompt.
-Shell code from the input file never runs.
+
+`detect-shell.js` gives priority to `--shell`, then output and input suffixes.
+On Linux it reads the parent's name from procfs. On macOS it asks `/bin/ps`
+for that process only. If neither identifies Bash or zsh it uses `$SHELL`,
+then zsh. The detector runs in the CLI. Exported prompts have no new work.
+
+`edit [FILE]` opens a standalone export or the current shell's setup file.
+`cli-files.js` reads the embedded JSON recipe from a snapshot. `--from` also
+accepts a JSON file. Neither runs input shell code. The picker holds the
+snapshot until save. `prompt-files.js` checks identity, mode and bytes again
+under a short-lived lock before replacing the file. The backup is a private
+`.promptly-backup` sibling with the previous bytes, permissions, filename
+and checksum. A changed save stages both files in the same directory and
+publishes the backup first. `restore` swaps revisions or recovers a missing
+file. Each rename is atomic, but the pair is not a filesystem transaction.
+Canceling, saving identical bytes or encountering a stale edit leaves the
+undo point intact.
+
+An interrupted write can leave a `.promptly-lock` directory. Check that
+no save is running before removing an orphaned lock with `rmdir`. Exclusive
+creation uses a hard link from a staged file in the destination directory.
 
 `exploration.js` retains 50 design revisions, including pins and options.
 Favorites live outside the revision stack. Selecting a gallery design or
 applying a widget list is one change. Canceling a selection leaves history
 untouched. A fresh roll preserves font, background, path, identity, palette
-and widget choices. The renderer shows actual zsh previews in the picker.
+and widget choices. The picker previews the selected shell's native output.
 
 ### Optional live context
 
@@ -806,7 +824,9 @@ the unselected Ghostty batches and the corresponding grayscale sheets.
 Use `node scripts/showcase.js` with Tuipeek and tui-test installed to capture
 the README examples. The terminal suite also exercises real failures,
 background jobs, active typing, clock formats, narrow panes, first-run setup,
-Git, Python and elapsed command time.
+Git, Python and elapsed command time. `npm run test:edit-terminal` runs the
+setup, cancel, save, restore and redo sequence in both shells with deliberately
+different login shells. Set `PROMPTLY_BIN=dist/promptly` to test the binary.
 
 Primary references: [zsh prompt expansion](https://zsh.sourceforge.io/Doc/Release/Prompt-Expansion.html)
 and [tui-test CLI](https://github.com/microsoft/tui-test#cli-reference).

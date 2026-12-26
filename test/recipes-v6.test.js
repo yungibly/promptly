@@ -19,7 +19,7 @@ const colorState = ({ colors, colorSeed, colorProgram }) => ({ colors, colorSeed
 const withoutColor = ({ colors, colorSeed, colorProgram, ...rest }) => rest;
 const saved = (name) => JSON.parse(readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8'));
 const inspect = (...args) => {
-  const result = spawnSync(process.execPath, [cli, 'inspect', ...args], { encoding: 'utf8', timeout: 15000 });
+  const result = spawnSync(process.execPath, [cli, 'inspect', '--shell', 'zsh', ...args], { encoding: 'utf8', timeout: 15000 });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, '');

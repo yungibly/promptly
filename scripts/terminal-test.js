@@ -412,7 +412,9 @@ try {
   check(defaultPool.every(({ metrics }) => metrics.rows === 1), 'a default roll occupied more than one row');
   check(defaultPool.some(({ metrics }) => metrics.weight < 0.05) && defaultPool.some(({ metrics }) => metrics.weight > 0.95), 'seed-only defaults did not reach both weight extremes');
   const exportDefault = (args) => {
-    const result = spawnSync(process.execPath, ['bin/promptly.js', ...args], { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 16 * 1024 * 1024 });
+    const result = spawnSync(process.execPath, ['bin/promptly.js', ...args], {
+      cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, SHELL: '/bin/zsh' },
+    });
     check(result.status === 0, `default CLI export failed: ${result.stderr}`);
     const saved = JSON.parse(result.stdout.match(/^# Recipe: (.+)$/m)?.[1] ?? 'null');
     const specimen = fromRecipe(saved);

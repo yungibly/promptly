@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { createDesign, recipe } from '../src/design.js';
 import { compile } from '../src/compile.js';
+import { restorePrompt, snapshot } from '../src/prompt-files.js';
 import { runExplorer, explorerFrame } from '../src/explorer.js';
 import { createExplorerState } from '../src/exploration.js';
 
@@ -33,6 +34,32 @@ function temporary(t) {
   return directory;
 }
 const exportedRecipe = (source) => JSON.parse(source.match(/^# Recipe: (.+)$/m)[1]);
+
+test('in-place editing shows the target shell, leaves an undo point and catches external edits', async (t) => {
+  const design = createDesign({ seed: 'edit', widgets: 'status', label: 'desk' });
+  const out = join(temporary(t), 'custom prompt.zsh');
+  const original = compile(design);
+  writeFileSync(out, original);
+  const first = terminal(), second = terminal();
+  const options = { design, out, expected: snapshot(out), color: false };
+  const editing = runExplorer({ ...first, ...options });
+  const stale = runExplorer({ ...second, ...options });
+  assert.match(first.screen.output, /EDITING .*zsh/);
+  assert.match(first.screen.output, /promptly restore/);
+  first.input.write('te');
+  const saved = await editing;
+  assert.equal(saved.backup, out + '.promptly-backup');
+  const modified = readFileSync(out, 'utf8');
+  assert.deepEqual(exportedRecipe(modified), { ...exportedRecipe(original), widgets: ['status', 'clock'] });
+  second.input.write('ne');
+  assert.equal(second.input.isRaw, true);
+  assert.match(second.screen.output, /changed since it was opened/);
+  second.input.write('q');
+  await stale;
+  assert.equal(readFileSync(out, 'utf8'), modified);
+  restorePrompt(out);
+  assert.equal(readFileSync(out, 'utf8'), original);
+});
 
 test('explorer rejects noninteractive streams before changing terminal or writing files', async (t) => {
   const tty = terminal(), out = join(temporary(t), 'winner.zsh');
